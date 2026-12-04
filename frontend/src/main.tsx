@@ -5,6 +5,7 @@ import { registerSW } from 'virtual:pwa-register';
 import './index.css';
 import App from './App.tsx';
 import { ThemeProvider } from './components/theme-provider.tsx';
+import { LanguageProvider } from './i18n/LanguageProvider';
 import { initErrorTracking } from './lib/sentry';
 
 initErrorTracking();
@@ -24,9 +25,11 @@ registerSW({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <LanguageProvider>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </LanguageProvider>
     </ThemeProvider>
   </StrictMode>
 );

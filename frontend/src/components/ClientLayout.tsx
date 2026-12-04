@@ -15,6 +15,7 @@ import { API_BASE } from '@/lib/api';
 import { secureFetch } from '@/lib/security';
 import { GOLD_TEXT } from '@/lib/clientStatus';
 import { ThemeToggle } from '@/components/theme-toggle';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { setSentryUser, clearSentryUser } from '@/hooks/useAuthSentry';
 
 export interface ClientInfo {
@@ -131,6 +132,7 @@ export default function ClientLayout({ children }: ClientLayoutProps) {
             <p className="text-sm">{client.company_name}</p>
             <p className="text-xs text-muted-foreground">{client.email}</p>
           </div>
+          <LanguageSwitcher />
           <ThemeToggle />
           <button
             onClick={handleLogout}

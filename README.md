@@ -1,123 +1,84 @@
 # Alux Plaza
 
+A cybersecurity consultancy platform for SMEs in East Africa, grounded in NIST SP 800-61, PCI DSS, and the Kenya Data Protection Act 2019.
+
 [![CI](https://github.com/sybertoooth7-lgtm/ALUXPLAZA/actions/workflows/ci.yml/badge.svg)](https://github.com/sybertoooth7-lgtm/ALUXPLAZA/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/sybertoooth7-lgtm/ALUXPLAZA/branch/main/graph/badge.svg)](https://codecov.io/gh/sybertoooth7-lgtm/ALUXPLAZA)
 [![CodeQL](https://github.com/sybertoooth7-lgtm/ALUXPLAZA/actions/workflows/codeql.yml/badge.svg)](https://github.com/sybertoooth7-lgtm/ALUXPLAZA/actions/workflows/codeql.yml)
 [![Secret scanning](https://github.com/sybertoooth7-lgtm/ALUXPLAZA/actions/workflows/gitleaks.yml/badge.svg)](https://github.com/sybertoooth7-lgtm/ALUXPLAZA/actions/workflows/gitleaks.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A standards-based cybersecurity consultancy platform for SMEs in East
-Africa, grounded in NIST SP 800-61, PCI DSS, and the Kenya Data
-Protection Act 2019.
-
 ![Admin dashboard](docs/screenshots/admin-dashboard.png)
-_Admin dashboard — compliance overview, client list, and security events. (Rendered from `docs/admin-dashboard-mockup.html` with sample data; not a live client's real data.)_
+_Admin dashboard mockup with sample data; it does not show real client data._
 
-- **Backend:** Node.js/Express (ESM), PostgreSQL, JWT auth (double
-  cookie: separate `adminToken` for admins, `clientToken` for clients),
-  CSRF via double-submit cookie, Postgres-backed rate limiting (no
-  Redis dependency).
-- **Frontend:** React 19 / Vite / TypeScript / Tailwind.
-- **Repo:** `github.com/sybertoooth7-lgtm/ALUXPLAZA`
-- **Deploy:** frontend on Vercel (your current production URL), backend on
-  Render (free) with a Neon Postgres — see [RENDER_SETUP.md](RENDER_SETUP.md).
-- **API reference:** [backend/openapi.yaml](backend/openapi.yaml) —
-  every public and client-authenticated endpoint, with request/response
-  schemas. Paste it into [editor.swagger.io](https://editor.swagger.io)
-  for an interactive view.
+## Product and stack
 
-## Features
+- **Frontend:** React 19, Vite, TypeScript, Tailwind CSS, React Router.
+- **Backend:** Node.js 24, Express 5 (ESM), PostgreSQL. Admin and client sessions use separate JWT cookies; CSRF protection and PostgreSQL-backed rate limiting are included.
+- **Production deployment:** Vercel frontend, Render backend, Neon PostgreSQL. See [RENDER_SETUP.md](RENDER_SETUP.md).
+- **API contract:** [backend/openapi.yaml](backend/openapi.yaml).
 
-**Client portal** — signup with email verification, password reset,
-session management, a live compliance checklist against multiple
-frameworks, a computed risk score with a shareable verification link,
-and a masked login-history view.
+The client portal supports account verification, password reset, compliance tracking, risk-score sharing, and session management. The admin dashboard supports client administration, contact triage, and security operations. The repository also contains consultancy methodologies in `docs/` and standalone audit tools in `tools/`.
 
-**Admin dashboard** — platform-wide compliance overview, client
-management with per-client risk scores, contact-submission triage,
-and security operations (active IP blocks with one-click unblock,
-a filterable security-events feed).
+## Repository map
 
-**Security posture** — the platform practices what it sells: separate
-JWT cookies per auth context, CSRF double-submit, account lockout with
-escalating timeouts, enumeration-resistant auth responses, an
-in-house request scanner (`backend/src/shield/`) that detects and logs
-SQLi/XSS/path-traversal attempts, and Postgres-backed rate limiting
-with no external cache dependency.
+```text
+backend/       Express API, SQL migrations, PostgreSQL-backed tests, OpenAPI spec
+frontend/      React client/admin UI, browser tests, build and deployment config
+docs/          Consultancy methodologies, operational guidance, templates, screenshots
+tools/         Standalone Python and Node audit/security utilities
+scripts/       Repository setup and operational verification scripts
+.claude/       Claude Code project guidance and commands
+.opencode/     OpenCode plugin/configuration surface
+.github/       CI, security scanning, dependency and contribution configuration
+```
 
-**Service methodology library** (`docs/`) — written methodologies for
-ten consultancy offerings (incident response, vulnerability assessment,
-compliance readiness, network hardening, backup/encryption review,
-access-control audits, threat intelligence, honeypot monitoring, LLM
-security review, post-quantum-crypto readiness), plus client-facing
-deliverable templates.
+Root-level Docker Compose files support local and self-managed deployments; `render.yaml` configures the current Render backend. `backend/railway.json` is retained as a legacy deployment descriptor, not the documented production path. `alux-plaza-update.zip` and `MANIFEST.sha256` are distribution artifacts; `apply-and-verify.sh` is a helper for applying that bundle to a local clone. They are separate from the normal app build and deploy flow.
 
-**Audit tooling** (`tools/`) — standalone Python/Node scripts backing
-several of the above services: authentication audits, backup audits,
-network audits, a secrets scanner, an LLM security reviewer, and a
-lightweight honeypot/reporting pair.
+## Local development
 
-## Local setup
+Use Node.js 24.x (`.nvmrc`). To prepare dependencies and environment files, see the setup helper; it installs packages and runs migrations, so ensure PostgreSQL is available and the backend environment is configured first.
 
 ```bash
-# Backend
-cd backend
-cp .env.example .env   # fill in DATABASE_URL, JWT_SECRET (random, ≥32
-                       # chars, no dictionary words — config.js checks
-                       # this at boot), CORS_ORIGIN
 npm install
-npm run migrate        # applies backend/migrations/*.sql in order
-                       # (also auto-runs on every server boot)
-npm run create-admin    # interactive prompt; or set ADMIN_BOOTSTRAP_EMAIL
-                        # + ADMIN_BOOTSTRAP_PASSWORD and skip this
+npm run setup
+npm run dev
+```
+
+Alternatively, run each package directly:
+
+```bash
+# Backend: configure backend/.env with DATABASE_URL, JWT_SECRET and CORS_ORIGIN
+cd backend
+npm ci
+npm run migrate
+npm run create-admin
 npm run dev
 
-# Frontend
+# In another terminal, from the repository root:
 cd frontend
-npm install
+npm ci
 VITE_API_BASE_URL=http://localhost:3001 npm run dev
 ```
 
-`VITE_API_BASE_URL` is required for any production build
-(`npm run build` fails fast without it — see `frontend/scripts/check-env.js`) so
-the deployed frontend can reach a backend on a different host.
+`VITE_API_BASE_URL` is required for a production frontend build. The backend test suite uses a disposable PostgreSQL database and requires a role with `CREATEDB` privileges; set `TEST_DATABASE_URL` if needed.
 
-Use Node **24.x** for both packages (see the root `.nvmrc` and each
-package's `engines` field) — it's what CI and the production Docker
-images run.
+## Checks
 
-## Architecture
-
-![Architecture diagram](docs/architecture-diagram.svg)
-
-## Structure
-
-```
-.
-├── backend/          Express API (ESM). See backend/README.md.
-│   ├── src/
-│   │   ├── routes/       Route handlers, grouped by area (client*, admin*)
-│   │   ├── shield/       Request scanning, IP blocking, brute-force guard, risk scoring
-│   │   ├── middleware/   Auth, RBAC, audit logging, login auditing
-│   │   └── lib/          Email, expiry parsing, rate-limit store
-│   ├── migrations/       Sequential, idempotent SQL migrations
-│   ├── test/             Vitest + supertest, against a real Postgres instance
-│   └── openapi.yaml      API reference for public/client-facing endpoints
-├── frontend/          React 19 + Vite + TypeScript + Tailwind
-│   ├── src/pages/        One file per route
-│   ├── src/components/   Layout shells, MFA prompts, theme toggle, honeypot
-│   └── public/           Static assets, robots.txt, sitemap.xml
-├── docs/              Service methodology docs + client deliverable templates
-├── tools/             Standalone audit/security scripts backing docs/ methodologies
-└── .github/workflows/ CI, CodeQL, secret scanning (gitleaks)
+```bash
+npm run lint --prefix backend
+npm test --prefix backend
+npm run lint --prefix frontend
+npm run build --prefix frontend
+npm run test:e2e --prefix frontend
 ```
 
-## Contributing
+## Documentation
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for local dev conventions, what
-CI checks for, and migration guidelines.
+- [Backend guide](backend/README.md)
+- [Production deployment on Render + Neon](RENDER_SETUP.md)
+- [Contribution and migration guidelines](CONTRIBUTING.md)
+- [Security reporting](SECURITY.md)
+- [Architecture diagram](docs/architecture-diagram.svg)
+- [Service methodologies and operations docs](docs/)
 
-## Security
-
-Found a vulnerability? Please see [SECURITY.md](SECURITY.md) rather
-than opening a public issue.
+The client language selector and English/Swahili starter translations are available in the frontend. The selector changes the saved preference; translation coverage across all screens is still in progress.

@@ -1,117 +1,39 @@
-# Alux Plaza: Playwright + Swahili i18n integration
+# Frontend and language integration
 
-These files are designed around the currently published `frontend/` app:
-React 19, Vite, TypeScript, Tailwind, React Router 7, and the existing
-`/client/login`, `/client/signup`, and `/client/dashboard` routes.
+The frontend already includes Playwright tests, an English/Swahili translation dictionary, a language context/provider, and an accessible language selector. This guide records their actual integration points; it is not an install-the-dependencies checklist.
 
-## Files in this bundle
+## Current status
 
-- `frontend/playwright.config.ts` — Playwright config using the Vite dev server.
-- `frontend/e2e/public-pages.spec.ts` — public/client-route smoke tests and
-  missing-session redirect tests.
-- `frontend/src/i18n/translations.ts` — English and Swahili strings.
-- `frontend/src/i18n/LanguageProvider.tsx` — language state and persistence.
-- `frontend/src/components/LanguageSwitcher.tsx` — accessible language selector.
+- Playwright is a frontend dev dependency. Configuration is in `frontend/playwright.config.ts`; smoke tests are in `frontend/e2e/`.
+- `frontend/src/i18n/translations.ts` contains starter English and Swahili strings.
+- `frontend/src/i18n/LanguageProvider.tsx` persists the language choice in local storage. It is mounted by `frontend/src/main.tsx`.
+- `frontend/src/components/LanguageSwitcher.tsx` is rendered in the client header (`frontend/src/components/ClientLayout.tsx`).
+- The selector and dictionary provide infrastructure, but most screen copy is not yet translated. Add keys to both language maps and use `useLanguage()` in the relevant screens. Have Swahili copy reviewed before production use.
 
-## 1. Add Playwright
+## Run frontend checks
 
-From the repository root:
+From `frontend/` (Node 24.x):
 
 ```bash
-cd frontend
-npm install --save-dev @playwright/test
-npx playwright install chromium
-```
-
-Add these scripts to `frontend/package.json` under `scripts` (preserve all
-existing scripts):
-
-```json
-{
-  "test:e2e": "playwright test",
-  "test:e2e:ui": "playwright test --ui",
-  "test:e2e:report": "playwright show-report"
-}
-```
-
-Run the tests:
-
-```bash
-VITE_API_BASE_URL=http://127.0.0.1:3001 npm run test:e2e
-```
-
-The E2E tests use route interception for the missing-session cases; they do not
-need a real account or real email service. The public homepage test assumes Vite
-can serve `/` and that the app has a non-empty document title. Run backend/API
-and PostgreSQL integration tests separately; this suite does not replace them.
-
-Because `frontend/package-lock.json` is tracked, commit the lockfile generated
-by `npm install`. Do not manually edit the lockfile.
-
-## 2. Connect the language provider
-
-Update `frontend/src/main.tsx` to import the provider:
-
-```tsx
-import { LanguageProvider } from './i18n/LanguageProvider';
-```
-
-Wrap the current app inside `LanguageProvider` while preserving the existing
-`StrictMode`, `ThemeProvider`, and `BrowserRouter` providers. The intended
-provider nesting is:
-
-```tsx
-<StrictMode>
-  <ThemeProvider>
-    <LanguageProvider>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </LanguageProvider>
-  </ThemeProvider>
-</StrictMode>
-```
-
-Do not replace the entire current `main.tsx` with this snippet; retain the
-existing imports, service-worker registration, and Sentry initialization.
-
-## 3. Add the selector to the interface
-
-Import and render the selector in the existing client header, for example in
-`frontend/src/components/ClientLayout.tsx` near `ThemeToggle`:
-
-```tsx
-import LanguageSwitcher from '@/components/LanguageSwitcher';
-```
-
-Then render `<LanguageSwitcher />` beside the existing theme toggle.
-
-The selector alone changes the stored language preference. To translate actual
-screen text, replace hard-coded user-facing strings with `t('translationKey')`
-from `useLanguage()`. Start with `ClientLogin.tsx`, `ClientSignup.tsx`,
-`ClientLayout.tsx`, and `ClientDashboard.tsx`. This bundle deliberately does
-not overwrite those existing application files because their current contents
-and behavior must be preserved.
-
-## 4. Acceptance checks
-
-Run from `frontend/`:
-
-```bash
+npm ci
 npm run lint
 npm run build
 npm run test:e2e
 ```
 
-The production build requires `VITE_API_BASE_URL` according to the existing
-`prebuild` script. Set it to the intended local or staging backend URL before
-running the build. Test with Node 24, as required by the repository.
+The production build requires `VITE_API_BASE_URL`; for example:
 
-## Scope and limitations
+```bash
+VITE_API_BASE_URL=http://127.0.0.1:3001 npm run build
+```
 
-- These are new files plus integration instructions, not a claim that the
-  changes have already been merged into the application.
-- Playwright tests must be run locally/CI to confirm selectors and routes against
-  the exact checked-out commit.
-- Swahili translations are starter UI copy and should receive a final language
-  review before production use.
+Playwright starts the Vite development server itself. Set `PLAYWRIGHT_BASE_URL` to override its default address, and `VITE_API_BASE_URL` if the API is not at `http://127.0.0.1:3001`. Tests that cover missing client sessions intercept the identity request; they do not prove backend auth or PostgreSQL behavior. Run backend tests separately for those layers.
+
+## Extending translations
+
+1. Add the same translation key to both `en` and `sw` in `frontend/src/i18n/translations.ts`.
+2. Call `useLanguage()` from a component rendered under `LanguageProvider` and replace user-facing hard-coded text with `t('key')`.
+3. Keep labels and accessible names localized along with visible copy.
+4. Add or update tests for the changed interaction and run lint, build, and the relevant Playwright tests.
+
+Do not replace `frontend/src/main.tsx` wholesale when changing provider composition: it also initializes Sentry and registers the service worker.
