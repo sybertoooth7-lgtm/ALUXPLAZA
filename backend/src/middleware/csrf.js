@@ -1,7 +1,4 @@
 // backend/src/middleware/csrf.js
-// Double-submit cookie CSRF protection with strict origin validation.
-// Safe methods (GET/HEAD/OPTIONS) receive the token cookie.
-// State-changing methods must echo it back in the x-csrf-token header.
 import { randomBytes, timingSafeEqual } from 'crypto';
 import { logger } from '../logger.js';
 import { isAllowedOrigin, getAllowedOrigins } from '../lib/origins.js';
@@ -9,28 +6,19 @@ import { isAllowedOrigin, getAllowedOrigins } from '../lib/origins.js';
 const CSRF_COOKIE = 'csrfToken';
 const CSRF_HEADER = 'x-csrf-token';
 
-// Token generation with cryptographic strength
 function generateToken() {
   return randomBytes(32).toString('base64url');
 }
 
-// Validate origin header against whitelist to prevent CSRF at the transport layer
 function validateOrigin(req) {
   const origin = req.headers.origin || req.headers.referer;
   if (!origin) {
-    // POST/PUT/DELETE without origin header is already suspicious but may be
-    // legitimate from legacy clients. Log and allow, but track it.
     if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
-      logger.warn(
-        { method: req.method, ip: req.ip },
-        'State-changing request without origin header'
-      );
+      logger.warn({ method: req.method, ip: req.ip, path: req.path }, 'State-changing request without origin or referer');
     }
-    return true;
+    return false;
   }
 
-  // Same allowlist as CORS (lib/origins.js). An unparseable value such as the
-  // literal "null" sent by sandboxed iframes is rejected, never thrown on.
   if (!isAllowedOrigin(origin)) {
     logger.warn(
       { origin, allowed: getAllowedOrigins(), ip: req.ip, path: req.path },
@@ -46,16 +34,7 @@ export function setCsrfCookie(req, res, next) {
   if (!token || token.length < 32) {
     token = generateToken();
     res.cookie(CSRF_COOKIE, token, {
-      // The frontend never reads this cookie: it fetches the token from
-      // GET /api/csrf-token, which works across origins because the response
-      // body is readable while the httpOnly cookie is not. Keeping the cookie
-      // httpOnly means XSS cannot exfiltrate the CSRF token directly.
       httpOnly: true,
-      // SameSite=None is required when frontend and backend are deployed on different
-      // domains (Vercel + Render) — this is a genuinely cross-site relationship.
-      // SameSite=Strict silently stops the browser from sending this cookie back,
-      // and no amount of frontend fixing can work around it. SameSite=None requires
-      // Secure, so `secure` is hardcoded true rather than tied to NODE_ENV.
       secure: true,
       sameSite: 'none',
       maxAge: 24 * 60 * 60 * 1000,
@@ -67,14 +46,10 @@ export function setCsrfCookie(req, res, next) {
 }
 
 export function verifyCsrfToken(req, res, next) {
-  // Safe methods never require CSRF protection
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
-    return next();
-  }
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
 
-  // Origin validation is a first line of defense
   if (!validateOrigin(req)) {
-    return res.status(403).json({ error: 'CSRF validation failed: invalid origin' });
+    return res.status(403).json({ error: 'CSRF validation failed: origin or referer required' });
   }
 
   const cookieToken = req.cookies?.[CSRF_COOKIE];
@@ -89,14 +64,10 @@ export function verifyCsrfToken(req, res, next) {
   }
 
   try {
-    // Use timing-safe comparison to prevent timing attacks
     const cookieBuf = Buffer.from(cookieToken, 'base64url');
     const headerBuf = Buffer.from(headerToken, 'base64url');
     if (cookieBuf.length !== headerBuf.length || !timingSafeEqual(cookieBuf, headerBuf)) {
-      logger.warn(
-        { ip: req.ip, path: req.path, mismatch: 'token_mismatch' },
-        'CSRF token validation failed'
-      );
+      logger.warn({ ip: req.ip, path: req.path, mismatch: 'token_mismatch' }, 'CSRF token validation failed');
       return res.status(403).json({ error: 'Invalid CSRF token' });
     }
   } catch (err) {
@@ -107,11 +78,6 @@ export function verifyCsrfToken(req, res, next) {
   next();
 }
 
-/**
- * Issues a fresh CSRF token and sets the cookie. Call this when a privilege
- * boundary is crossed (login, MFA completion) so a token exposed before the
- * boundary cannot be replayed after it.
- */
 export function rotateCsrfToken(res) {
   const token = generateToken();
   res.cookie(CSRF_COOKIE, token, {
@@ -124,8 +90,6 @@ export function rotateCsrfToken(res) {
   return token;
 }
 
-// Refresh CSRF token on sensitive operations (login, password reset) to invalidate
-// any tokens leaked before the operation completed
 export function refreshCsrfToken(req, res, next) {
   req.csrfToken = rotateCsrfToken(res);
   next();
