@@ -1,0 +1,96 @@
+import React from "react";
+
+/**
+ * Alux Plaza system architecture diagram.
+ *
+ * Built with inline SVG and Tailwind-compatible sizing so it can be used
+ * directly in the React 19 + Vite + TypeScript frontend.
+ */
+export default function AluxPlazaArchitecture() {
+  return (
+    <section className="w-full overflow-hidden rounded-2xl border border-slate-800 bg-[#050a12] shadow-2xl">
+      <div className="sr-only">
+        Alux Plaza system architecture: the client browser connects to the
+        Vercel React frontend, which communicates with the Render Express API.
+        Render stores application data in Neon PostgreSQL and sends email via
+        Resend. Sentry tracks frontend and backend errors. GitHub Actions runs
+        continuous integration and deploys the frontend and backend.
+      </div>
+
+      <svg
+        viewBox="0 0 980 640"
+        role="img"
+        aria-labelledby="alux-architecture-title alux-architecture-desc"
+        className="block h-auto w-full"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <title id="alux-architecture-title">Alux Plaza system architecture</title>
+        <desc id="alux-architecture-desc">
+          Request, data, deployment, and telemetry flow across the Alux Plaza
+          frontend, backend, database, email, monitoring, and CI pipeline.
+        </desc>
+
+        <defs>
+          <marker id="ap-arrow-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 0L10 5L0 10Z" fill="#00d4ff" />
+          </marker>
+          <marker id="ap-arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 0L10 5L0 10Z" fill="#94a3b8" />
+          </marker>
+          <linearGradient id="ap-title" x1="0" x2="1">
+            <stop offset="0%" stopColor="#c9a84c" />
+            <stop offset="100%" stopColor="#f5d987" />
+          </linearGradient>
+        </defs>
+
+        <rect width="980" height="620" fill="#050a12" />
+
+        {/* Header */}
+        <g fontFamily="Inter, ui-sans-serif, system-ui, sans-serif">
+          <text x="490" y="38" textAnchor="middle" fill="url(#ap-title)" fontSize="20" fontWeight="700">
+            ALUX PLAZA — SYSTEM ARCHITECTURE
+          </text>
+          <text x="490" y="60" textAnchor="middle" fill="#94a3b8" fontSize="12">
+            Request, data and deployment flow
+          </text>
+        </g>
+
+        {/* Client browser */}
+        <g fontFamily="Inter, ui-sans-serif, system-ui, sans-serif">
+          <rect x="60" y="100" width="180" height="70" rx="12" fill="#0a1628" stroke="#334155" />
+          <text x="150" y="128" textAnchor="middle" fill="#f8fafc" fontSize="14" fontWeight="700">Client Browser</text>
+          <text x="150" y="146" textAnchor="middle" fill="#cbd5e1" fontSize="11">Client portal or admin</text>
+          <text x="150" y="160" textAnchor="middle" fill="#cbd5e1" fontSize="11">dashboard, installed as PWA</text>
+        </g>
+
+        {/* Vercel */}
+        <g fontFamily="Inter, ui-sans-serif, system-ui, sans-serif">
+          <rect x="60" y="230" width="180" height="110" rx="12" fill="#0a1628" stroke="#00d4ff" strokeWidth="1.7" />
+          <text x="150" y="256" textAnchor="middle" fill="#00d4ff" fontSize="14" fontWeight="700">Vercel</text>
+          <text x="150" y="276" textAnchor="middle" fill="#e2e8f0" fontSize="11">React 19 + Vite SPA</text>
+          <text x="150" y="292" textAnchor="middle" fill="#cbd5e1" fontSize="11">Service worker (PWA,</text>
+          <text x="150" y="306" textAnchor="middle" fill="#cbd5e1" fontSize="11">app-shell cache only)</text>
+          <text x="150" y="324" textAnchor="middle" fill="#94a3b8" fontSize="10">aluxplaza.vercel.app</text>
+        </g>
+
+        {/* Render */}
+        <g fontFamily="Inter, ui-sans-serif, system-ui, sans-serif">
+          <rect x="400" y="230" width="200" height="150" rx="12" fill="#0a1628" stroke="#c9a84c" strokeWidth="1.7" />
+          <text x="500" y="256" textAnchor="middle" fill="#c9a84c" fontSize="14" fontWeight="700">Render</text>
+          <text x="500" y="276" textAnchor="middle" fill="#e2e8f0" fontSize="11">Express (ESM) API</text>
+          <text x="500" y="292" textAnchor="middle" fill="#cbd5e1" fontSize="11">JWT auth · CSRF · shield</text>
+          <text x="500" y="308" textAnchor="middle" fill="#cbd5e1" fontSize="11">scanner · Postgres-backed</text>
+          <text x="500" y="324" textAnchor="middle" fill="#cbd5e1" fontSize="11">rate limiting</text>
+          <text x="500" y="344" textAnchor="middle" fill="#94a3b8" fontSize="10">Daily cleanup jobs ·</text>
+          <text x="500" y="358" textAnchor="middle" fill="#94a3b8" fontSize="10">graceful shutdown</text>
+          <text x="500" y="374" textAnchor="middle" fill="#94a3b8" fontSize="10">optional cluster mode</text>
+        </g>
+
+        {/* Neon */}
+        <g fontFamily="Inter, ui-sans-serif, system-ui, sans-serif">
+          <rect x="740" y="230" width="180" height="110" rx="12" fill="#0a1628" stroke="#00ff88" strokeWidth="1.7" />
+          <text x="830" y="256" textAnchor="middle" fill="#00ff88" fontSize="14" fontWeight="700">Neon</text>
+          <text x="830" y="276" textAnchor="middle" fill="#e2e8f0" fontSize="11">Postgres — the only</text>
+          <text x="830" y="292" textAnchor="middle" fill="#e2e8f0" fontSize="11">datastore (no Redis)</text>
+          <text x="830" y="312" textAnchor="middle" fill="#94a3b8" fontSize="10">Auth, sessions, rate</text>
+          <text x="830" y="326" textAnchor="middle" fill="#94a3b8" fontSize="10">limits, compliance data,</text>
