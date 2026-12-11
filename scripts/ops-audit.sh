@@ -33,6 +33,7 @@ log "Report: $REPORT"
 section "1. GIT: REAPPEARING FILES"
 TARGETS=(
   "PATCH_GUIDE.pdf"
+  "frontend/info.md"
   "VERIFICATION_REPORT.docx"
   "env.example"
   "components/ui/carousel.tsx"
@@ -156,7 +157,12 @@ section "3. VERCEL: VITE_API_BASE_URL CONFIGURATION"
 if command -v vercel >/dev/null 2>&1; then
   log "Vercel CLI: $(vercel --version 2>&1 | head -n 1)"
   log "Checking production environment variable names only; values are not printed."
-  env_output="$(vercel env ls production 2>&1)"
+  # vercel.json lives in frontend/, so that is the linked project directory.
+  # Override with VERCEL_PROJECT_DIR if the link was created somewhere else.
+  VERCEL_DIR="${VERCEL_PROJECT_DIR:-$ROOT/frontend}"
+  [ -d "$VERCEL_DIR" ] || VERCEL_DIR="$ROOT"
+  log "Vercel project directory: $VERCEL_DIR"
+  env_output="$(cd "$VERCEL_DIR" && vercel env ls production 2>&1)"
   env_rc=$?
   if [ "$env_rc" -ne 0 ]; then
     log "ERROR: 'vercel env ls production' failed (exit $env_rc)."
@@ -175,21 +181,24 @@ else
   log "Install/login and link the correct project, then rerun. Do not paste secrets into chat."
 fi
 
-if [ -d "$ROOT/dist" ]; then
+DIST_DIR="$ROOT/frontend/dist"
+[ -d "$DIST_DIR" ] || DIST_DIR="$ROOT/dist"
+if [ -d "$DIST_DIR" ]; then
   log ""
-  log "Frontend dist directory exists. Checking built assets for obvious localhost URLs."
-  matches="$(grep -R -n -E 'http://localhost(:[0-9]+)?|http://127\.0\.0\.1(:[0-9]+)?' "$ROOT/dist" 2>/dev/null | head -n 20 || true)"
+  log "Frontend build output exists at $DIST_DIR. Checking built assets for obvious localhost URLs."
+  matches="$(grep -R -I -o -n -E 'http://localhost(:[0-9]+)?|http://127\.0\.0\.1(:[0-9]+)?' "$DIST_DIR" 2>/dev/null | head -n 20 || true)"
   if [ -n "$matches" ]; then
     printf '%s\n' "$matches" | tee -a "$REPORT"
     log "WARNING: Possible local API URLs found in built assets; inspect matches above."
+    log "Note: react-router's bundled code contains an internal 'http://localhost' fallback, so a match in the react chunk is expected and harmless."
   else
     log "No obvious localhost URL found in dist assets."
   fi
   log "This check does not prove the intended production API URL is embedded."
 else
   log ""
-  log "Built frontend directory '$ROOT/dist' not found at repository root."
-  log "Build from the actual Vercel Root Directory before inspecting generated assets."
+  log "Built frontend directory not found (looked in $ROOT/frontend/dist and $ROOT/dist)."
+  log "Run 'cd frontend && npm run build' before inspecting generated assets."
 fi
 
 section "4. SUMMARY AND LIMITATIONS"
