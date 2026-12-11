@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/check-env.js",
+    "prebuild": "node scripts/check-env.js && node generate-pwa-icons.js",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test:e2e": "playwright test",
