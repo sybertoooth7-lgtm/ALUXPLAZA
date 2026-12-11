@@ -101,7 +101,7 @@ while they linger once an admin already exists).
 - Passwords bcrypt-hashed (12 rounds); plaintext never stored.
 - Sessions are stateless JWTs (default expiry 2h, configurable via
   `JWT_EXPIRES_IN`) delivered as httpOnly cookies; separate cookies for
-  admins (`token`) and clients (`clientToken`). Per-account lockout on
+  admins (`adminToken`) and clients (`clientToken`). Per-account lockout on
   repeated failures for both.
 - CSRF double-submit cookie enforced globally on non-GET requests.
 - Contact endpoint rate-limited (default 5 / 15 min / IP) plus hidden
@@ -117,8 +117,11 @@ while they linger once an admin already exists).
 - **Error tracking**: optional Sentry (`SENTRY_DSN`); blank = no-op.
 - **Alerts**: optional Slack/Discord webhook (`ALERT_WEBHOOK_URL`) on
   unhandled errors and Shield high-severity blocks; throttled per type.
-- **Uptime monitoring**: point external checkers at
-  `GET /api/health/deep` (queries the database), not `/api/health`.
+- **Uptime monitoring**: point external checkers at `GET /api/health`. It
+  runs `SELECT 1` against Postgres (result cached for 5 seconds so polling
+  cannot exhaust the connection pool) and returns `200` with
+  `{"status":"healthy","db":"up"}`, or `503` with
+  `{"status":"unhealthy","db":"down"}` when the database is unreachable.
 - `GET /api/admin/queue-stats` — queue depth (queued / active / failed /
   total) and a `disabled` flag when the queue is off. Requires an admin
   session.
