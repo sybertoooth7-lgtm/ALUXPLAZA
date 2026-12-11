@@ -28,21 +28,33 @@ real problem, not being pedantic.
 
 ## Before you open a PR
 
-Four CI workflows run on every push and PR against `main`:
+These GitHub Actions workflows run on pushes and pull requests against
+`main`. Some only run when files in their area change.
 
-- **`ci.yml`** — lint (both packages), TypeScript typecheck, backend
-  test suite (against a real Postgres service container), `npm audit`
-- **`backend-ci.yml`** / **`frontend-ci.yml`** — a full production
-  build of each package. This catches things a typecheck alone won't —
-  e.g. a broken static-asset pipeline wouldn't fail `tsc --noEmit`, but
-  it would fail an actual `vite build`.
-- **`vercel-checks.yml`** — reports lint status back to the Vercel
-  deployment check
+- **`ci.yml`** — Prettier format check, ESLint for both packages, frontend
+  TypeScript check (`tsc -b`), the backend test suite with coverage (against a
+  real Postgres service container), and `npm audit` for both packages.
+- **`backend-ci.yml`** (changes under `backend/`) — boots the real server
+  against Postgres and smoke-tests it: `/api/health` must report `"db":"up"`,
+  then the defense-matrix status, CSRF and the contact form (including
+  oversize-body and honeypot checks).
+- **`frontend-ci.yml`** (changes under `frontend/`) — a full production build
+  (`npm run build`) plus the mocked Playwright suite. A typecheck alone won't
+  catch a broken static-asset pipeline; an actual `vite build` will.
+- **`e2e-fullstack.yml`** (changes under `frontend/` or `backend/`) — Playwright
+  against a real backend and PostgreSQL, with no mocks.
+- **`security-invariants.yml`** — runs `scripts/verify-security-hardening.py`,
+  a static check (no Node or database needed) that earlier security-hardening
+  changes haven't been silently undone by a later refactor.
+- **`codeql.yml`** — CodeQL static analysis, also weekly.
+- **`gitleaks.yml`** — secret scanning.
 
-All of them need to pass before merging. You can run the same checks
-locally:
+All of them need to pass before merging. You can run the main checks locally:
 
 ```bash
+# Repo root
+npm run format:check
+
 # Backend
 cd backend
 npm run lint
@@ -51,9 +63,14 @@ npm test
 # Frontend
 cd frontend
 npm run lint
-npx tsc --noEmit
+npx tsc -b
 npm run build
+npm run test:e2e
 ```
+
+Use `npx tsc -b`, not `npx tsc --noEmit`: the frontend `tsconfig.json` only
+holds project references, so `--noEmit` checks nothing and reports success even
+when there are type errors.
 
 ## Database migrations
 
