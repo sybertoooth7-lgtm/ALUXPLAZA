@@ -31,8 +31,8 @@ export default function SecurityPolicy() {
 
       <h3 className="text-white font-semibold mt-6 mb-2">Scope</h3>
       <p>
-        <strong className="text-white">In scope:</strong> aluxplaza.com and its subdomains, the Alux
-        Plaza backend API and admin dashboard.
+        <strong className="text-white">In scope:</strong> aluxplaza.vercel.app, the Alux Plaza backend
+        API (alux-plaza-backend.onrender.com) and the admin dashboard.
       </p>
       <p>
         <strong className="text-white">Out of scope:</strong> client systems assessed as part of our
