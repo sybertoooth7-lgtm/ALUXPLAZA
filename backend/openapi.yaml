@@ -32,8 +32,8 @@ info:
   contact:
     name: Alux Plaza
 servers:
-  - url: https://api.alux-plaza.example/api
-    description: Production (placeholder — replace with the real Render URL)
+  - url: https://alux-plaza-backend.onrender.com/api
+    description: Production (Render)
   - url: http://localhost:3001/api
     description: Local development
 
