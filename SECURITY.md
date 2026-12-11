@@ -41,8 +41,9 @@ We don't currently run a paid bug bounty program.
 **In scope:**
 
 - This repository (`backend/` and `frontend/`)
-- The deployed production platform (frontend on Vercel, backend on
-  Render) at the domains listed in this repo's `README.md`
+- The deployed production platform: frontend at
+  `https://aluxplaza.vercel.app`, backend API at
+  `https://alux-plaza-backend.onrender.com`
 
 **Out of scope:**
 
