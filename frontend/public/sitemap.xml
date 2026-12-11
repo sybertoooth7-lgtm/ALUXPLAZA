@@ -1,92 +1,92 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://jinarous.vercel.app/</loc>
+    <loc>https://aluxplaza.vercel.app/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/about</loc>
+    <loc>https://aluxplaza.vercel.app/about</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/services</loc>
+    <loc>https://aluxplaza.vercel.app/services</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/services/incident-response</loc>
+    <loc>https://aluxplaza.vercel.app/services/incident-response</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/services/vulnerability-assessment</loc>
+    <loc>https://aluxplaza.vercel.app/services/vulnerability-assessment</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/services/compliance-readiness</loc>
+    <loc>https://aluxplaza.vercel.app/services/compliance-readiness</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/services/data-protection-audit</loc>
+    <loc>https://aluxplaza.vercel.app/services/data-protection-audit</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/services/network-hardening</loc>
+    <loc>https://aluxplaza.vercel.app/services/network-hardening</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/compliance</loc>
+    <loc>https://aluxplaza.vercel.app/compliance</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/security</loc>
+    <loc>https://aluxplaza.vercel.app/security</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/ai-lab</loc>
+    <loc>https://aluxplaza.vercel.app/ai-lab</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/blog</loc>
+    <loc>https://aluxplaza.vercel.app/blog</loc>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/careers</loc>
+    <loc>https://aluxplaza.vercel.app/careers</loc>
     <changefreq>weekly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/press</loc>
+    <loc>https://aluxplaza.vercel.app/press</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/client/signup</loc>
+    <loc>https://aluxplaza.vercel.app/client/signup</loc>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/client/login</loc>
+    <loc>https://aluxplaza.vercel.app/client/login</loc>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/privacy-policy</loc>
+    <loc>https://aluxplaza.vercel.app/privacy-policy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://jinarous.vercel.app/terms-of-service</loc>
+    <loc>https://aluxplaza.vercel.app/terms-of-service</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
