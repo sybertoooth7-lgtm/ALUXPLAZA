@@ -12,7 +12,7 @@ the report before a fix ships.
 
 Instead, email:
 
-> **[SECURITY_CONTACT_EMAIL — replace before publishing this file]**
+> **security@aluxplaza.com**
 
 Include as much of the following as you can:
 
