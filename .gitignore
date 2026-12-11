@@ -7,6 +7,9 @@ dist/
 *.log
 .DS_Store
 
+# ops audit report (may contain repo metadata) — see docs/operations
+ops-audit-report.txt
+
 # backend
 backend/data/*.db
 backend/data/*.db-wal
