@@ -9,4 +9,4 @@ Disallow: /client/verify-email/
 Disallow: /client/reset-password/
 Disallow: /verify/
 
-Sitemap: https://jinarous.vercel.app/sitemap.xml
+Sitemap: https://aluxplaza.vercel.app/sitemap.xml
