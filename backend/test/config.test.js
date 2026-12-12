@@ -17,7 +17,13 @@ function runNodeWithEnv(env) {
       ['-e', "import('./src/config.js').then(() => console.log('CONFIG_OK'))"],
       {
         cwd: backendRoot,
-        env: { ...process.env, ...env },
+        env: {
+          ...process.env,
+          JWT_ADMIN_SECRET: 'admin-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+          JWT_CLIENT_SECRET: 'client-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+          MFA_TOKEN_SECRET: 'mfa-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+          ...env,
+        },
         encoding: 'utf8',
         stdio: 'pipe',
       }
@@ -55,9 +61,62 @@ describe('config.js fail-fast validation', () => {
       NODE_ENV: 'production',
       JWT_SECRET: 'kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1Mg5X',
       CORS_ORIGIN: 'https://example.com',
+      JWT_ADMIN_SECRET: 'admin-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+      JWT_CLIENT_SECRET: 'client-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+      MFA_TOKEN_SECRET: 'mfa-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
     });
     expect(code).toBe(0);
     expect(output).toMatch(/CONFIG_OK/);
+  });
+
+  it('rejects short JWT secrets in production', () => {
+    const { code, output } = runNodeWithEnv({
+      NODE_ENV: 'production',
+      JWT_SECRET: 'too-short',
+      CORS_ORIGIN: 'https://example.com',
+      JWT_ADMIN_SECRET: 'admin-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+      JWT_CLIENT_SECRET: 'client-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+      MFA_TOKEN_SECRET: 'mfa-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+    });
+    expect(code).not.toBe(0);
+    expect(output).toMatch(/JWT_SECRET is too short/);
+  });
+
+  it('rejects the public placeholder JWT secret in production', () => {
+    const { code, output } = runNodeWithEnv({
+      NODE_ENV: 'production',
+      JWT_SECRET: 'your-64-char-random-secret-here-change-me',
+      CORS_ORIGIN: 'https://example.com',
+      JWT_ADMIN_SECRET: 'admin-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+      JWT_CLIENT_SECRET: 'client-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+      MFA_TOKEN_SECRET: 'mfa-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+    });
+    expect(code).not.toBe(0);
+    expect(output).toMatch(/default or publicly known value/);
+  });
+
+  it('rejects missing or shared per-plane JWT secrets in production', () => {
+    const missing = runNodeWithEnv({
+      NODE_ENV: 'production',
+      JWT_SECRET: 'kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1Mg5X',
+      CORS_ORIGIN: 'https://example.com',
+      JWT_ADMIN_SECRET: '',
+      JWT_CLIENT_SECRET: '',
+      MFA_TOKEN_SECRET: '',
+    });
+    expect(missing.code).not.toBe(0);
+    expect(missing.output).toMatch(/fall back to JWT_SECRET/);
+
+    const shared = runNodeWithEnv({
+      NODE_ENV: 'production',
+      JWT_SECRET: 'kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1Mg5X',
+      CORS_ORIGIN: 'https://example.com',
+      JWT_ADMIN_SECRET: 'shared-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+      JWT_CLIENT_SECRET: 'shared-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+      MFA_TOKEN_SECRET: 'shared-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+    });
+    expect(shared.code).not.toBe(0);
+    expect(shared.output).toMatch(/must differ from each other/);
   });
 
   it('does not require CORS_ORIGIN outside of production (local dev stays convenient)', () => {
@@ -94,6 +153,9 @@ describe('config.js fail-fast validation', () => {
           NODE_ENV: 'production',
           JWT_SECRET: 'kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1Mg5X',
           CORS_ORIGIN: 'https://aluxplaza.com/',
+          JWT_ADMIN_SECRET: 'admin-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+          JWT_CLIENT_SECRET: 'client-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+          MFA_TOKEN_SECRET: 'mfa-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
         },
         encoding: 'utf8',
       }
@@ -118,6 +180,9 @@ describe('config.js fail-fast validation', () => {
           NODE_ENV: 'production',
           JWT_SECRET: 'kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1Mg5X',
           CORS_ORIGIN: 'https://aluxplaza.com',
+          JWT_ADMIN_SECRET: 'admin-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+          JWT_CLIENT_SECRET: 'client-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+          MFA_TOKEN_SECRET: 'mfa-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
           VERCEL_PREVIEW_ORIGIN_REGEX: 'https://[a-z0-9-]+-team\\.vercel\\.app',
         },
         encoding: 'utf8',
@@ -141,6 +206,9 @@ describe('config.js fail-fast validation', () => {
           NODE_ENV: 'production',
           JWT_SECRET: 'kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1Mg5X',
           CORS_ORIGIN: 'https://aluxplaza.com',
+          JWT_ADMIN_SECRET: 'admin-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+          JWT_CLIENT_SECRET: 'client-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+          MFA_TOKEN_SECRET: 'mfa-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
           VERCEL_PREVIEW_ORIGIN_REGEX: '^https://[a-z0-9-]+-team\\.vercel\\.app$',
         },
         encoding: 'utf8',
@@ -149,5 +217,33 @@ describe('config.js fail-fast validation', () => {
     const re = new RegExp(JSON.parse(stdout.trim()).re);
     expect(re.test('https://abc-123-team.vercel.app')).toBe(true);
     expect(re.test('https://abc-123-team.vercel.app.evil.tld')).toBe(false);
+  });
+
+  it('rejects alternation in a preview origin regex', () => {
+    const { stdout, stderr } = spawnSync(
+      'node',
+      [
+        '-e',
+        "import('./src/config.js').then(m => console.log(JSON.stringify({ re: m.config.vercelPreviewOriginRegex })))",
+      ],
+      {
+        cwd: backendRoot,
+        env: {
+          ...process.env,
+          NODE_ENV: 'production',
+          JWT_SECRET: 'kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1Mg5X',
+          CORS_ORIGIN: 'https://aluxplaza.com',
+          JWT_ADMIN_SECRET: 'admin-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+          JWT_CLIENT_SECRET: 'client-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+          MFA_TOKEN_SECRET: 'mfa-kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1',
+          VERCEL_PREVIEW_ORIGIN_REGEX:
+            '^https://trusted-[a-z0-9]+\\.vercel\\.app$|^https://attacker\\.example\\.com$',
+        },
+        encoding: 'utf8',
+        stdio: 'pipe',
+      }
+    );
+    expect(stderr).toMatch(/no alternation/);
+    expect(JSON.parse(stdout.trim()).re).toBeNull();
   });
 });

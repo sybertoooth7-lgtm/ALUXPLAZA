@@ -17,10 +17,18 @@ if (!jwtSecret) {
   fatalErrors.push('JWT_SECRET is not set. Admin and client login will fail on every request.');
 }
 if (jwtSecret && jwtSecret.length < 32) {
-  warnings.push('JWT_SECRET is too short. It should be at least 32 characters for security.');
+  const message = 'JWT_SECRET is too short. It must be at least 32 characters for security.';
+  if (isProduction) fatalErrors.push(message);
+  else warnings.push(message);
 }
-if (jwtSecret === 'your-64-char-random-secret-here-change-me' || jwtSecret === 'secret') {
-  warnings.push('JWT_SECRET appears to be a default value. Please change it to a random string.');
+if (
+  jwtSecret === 'your-64-char-random-secret-here-change-me' ||
+  jwtSecret === 'secret'
+) {
+  const message =
+    'JWT_SECRET appears to be a default or publicly known value. Please replace it with a random secret.';
+  if (isProduction) fatalErrors.push(message);
+  else warnings.push(message);
 }
 
 // Per-plane signing secrets. One shared key means a leak in any token plane
@@ -40,25 +48,31 @@ if (isProduction) {
     .filter(([, value]) => !value)
     .map(([name]) => name);
   if (missing.length > 0) {
-    warnings.push(
+    fatalErrors.push(
       `${missing.join(', ')} not set: those token planes fall back to JWT_SECRET. Set distinct 32+ character secrets so one leaked key cannot mint tokens for another plane.`
     );
   }
   const configured = [jwtAdminSecret, jwtClientSecret, mfaTokenSecret].filter(Boolean);
   if (new Set(configured).size < configured.length) {
-    warnings.push(
+    fatalErrors.push(
       'JWT_ADMIN_SECRET, JWT_CLIENT_SECRET, and MFA_TOKEN_SECRET must differ from each other; at least two planes share a signing key.'
     );
   }
 }
 if (process.env.JWT_ADMIN_SECRET && process.env.JWT_ADMIN_SECRET.length < 32) {
-  warnings.push('JWT_ADMIN_SECRET is too short. It should be at least 32 characters.');
+  const message = 'JWT_ADMIN_SECRET is too short. It must be at least 32 characters.';
+  if (isProduction) fatalErrors.push(message);
+  else warnings.push(message);
 }
 if (process.env.JWT_CLIENT_SECRET && process.env.JWT_CLIENT_SECRET.length < 32) {
-  warnings.push('JWT_CLIENT_SECRET is too short. It should be at least 32 characters.');
+  const message = 'JWT_CLIENT_SECRET is too short. It must be at least 32 characters.';
+  if (isProduction) fatalErrors.push(message);
+  else warnings.push(message);
 }
 if (process.env.MFA_TOKEN_SECRET && process.env.MFA_TOKEN_SECRET.length < 32) {
-  warnings.push('MFA_TOKEN_SECRET is too short. It should be at least 32 characters.');
+  const message = 'MFA_TOKEN_SECRET is too short. It must be at least 32 characters.';
+  if (isProduction) fatalErrors.push(message);
+  else warnings.push(message);
 }
 
 // Cookie Secret validation
@@ -141,6 +155,16 @@ function parsePreviewOriginRegex(raw) {
   if (!pattern.startsWith('^') || !pattern.endsWith('$')) {
     warnings.push(
       'VERCEL_PREVIEW_ORIGIN_REGEX must start with "^" and end with "$" so it matches a whole origin; preview origins will be rejected.'
+    );
+    return null;
+  }
+  if (
+    pattern.includes('|') ||
+    !pattern.startsWith('^https://') ||
+    !pattern.endsWith('\\.vercel\\.app$')
+  ) {
+    warnings.push(
+      'VERCEL_PREVIEW_ORIGIN_REGEX must be an HTTPS-only Vercel hostname pattern with no alternation; preview origins will be rejected.'
     );
     return null;
   }
