@@ -37,6 +37,7 @@ const SecurityPolicy = lazy(() => import('./pages/SecurityPolicy'));
 const CompliancePage = lazy(() => import('./pages/CompliancePage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
 const BlogPage = lazy(() => import('./pages/BlogPage'));
+const CyberHygienePage = lazy(() => import('./pages/CyberHygienePage'));
 const ServicesPage = lazy(() => import('./pages/ServicesPage'));
 const IncidentResponsePage = lazy(() => import('./pages/IncidentResponsePage'));
 const VulnerabilityAssessmentPage = lazy(() => import('./pages/VulnerabilityAssessmentPage'));
@@ -81,6 +82,7 @@ function App() {
           <Route path="/ai-lab" element={<Navigate to="/" replace />} />
           <Route path="/careers" element={<Navigate to="/" replace />} />
           <Route path="/blog" element={<BlogPage />} />
+          <Route path="/cyber-hygiene" element={<CyberHygienePage />} />
           <Route path="/press" element={<Navigate to="/" replace />} />
           <Route path="/services" element={<ServicesPage />} />
           <Route path="/services/incident-response" element={<IncidentResponsePage />} />
