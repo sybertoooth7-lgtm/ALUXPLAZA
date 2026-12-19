@@ -6,6 +6,7 @@ import Footer from '../sections/Footer';
 const services = [
   {
     slug: 'incident-response',
+    price: 'From $200',
     title: 'Incident Response',
     short: '24/7 retainer and active breach containment.',
     icon: <Shield className="w-8 h-8" />,
@@ -13,6 +14,7 @@ const services = [
   },
   {
     slug: 'vulnerability-assessment',
+    price: 'From $200',
     title: 'Vulnerability Assessment',
     short: 'Continuous scanning, prioritization, and remediation tracking.',
     icon: <Search className="w-8 h-8" />,
@@ -20,6 +22,7 @@ const services = [
   },
   {
     slug: 'compliance-readiness',
+    price: 'From $225',
     title: 'Compliance Readiness',
     short: 'NIST, PCI DSS, and Kenya DPA gap analysis with scoring.',
     icon: <ClipboardCheck className="w-8 h-8" />,
@@ -27,6 +30,7 @@ const services = [
   },
   {
     slug: 'data-protection-audit',
+    price: 'From $225',
     title: 'Data Protection Audit',
     short: 'Kenya Data Protection Act 2019 assessments and remediation.',
     icon: <Lock className="w-8 h-8" />,
@@ -34,6 +38,7 @@ const services = [
   },
   {
     slug: 'network-hardening',
+    price: 'From $225',
     title: 'Network Hardening',
     short: 'Perimeter, segment, and monitor with measurable posture improvement.',
     icon: <Network className="w-8 h-8" />,
@@ -51,7 +56,8 @@ export default function ServicesPage() {
             <h1 className="text-4xl md:text-6xl font-serif font-bold mb-6">Services</h1>
             <p className="text-[#94a3b8] text-lg max-w-2xl mx-auto">
               Every engagement is scoped to your actual risk profile, priced for SME budgets, and
-              mapped to standards you can audit.
+              mapped to standards you can audit. Prices shown in US dollars; final quote depends on
+              scope.
             </p>
           </div>
 
@@ -70,7 +76,10 @@ export default function ServicesPage() {
                 <h3 className="text-xl font-semibold mb-2 group-hover:text-alux-cyan transition-colors">
                   {s.title}
                 </h3>
-                <p className="text-[#94a3b8] text-sm mb-6 leading-relaxed">{s.short}</p>
+                <p className="text-[#94a3b8] text-sm mb-4 leading-relaxed">{s.short}</p>
+                <p className="text-white font-semibold mb-6">
+                  {s.price} <span className="text-[#94a3b8] text-xs font-normal">USD</span>
+                </p>
                 <span className="inline-flex items-center gap-1 text-alux-cyan text-sm font-medium">
                   Learn more{' '}
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
