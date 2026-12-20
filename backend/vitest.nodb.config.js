@@ -50,6 +50,9 @@ export default defineConfig({
       'test/eventLogger.test.js',
       // Shield's deny-vs-persist decision, with the guard modules mocked.
       'test/shield-failopen.test.js',
+      // Public website self-check: target rules, pure evaluators and the whole
+      // scan against a fake network. No database and no outbound connections.
+      'test/selfCheck.test.js',
     ],
     fileParallelism: false,
   },
