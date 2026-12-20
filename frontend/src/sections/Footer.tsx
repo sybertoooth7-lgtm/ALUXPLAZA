@@ -17,6 +17,7 @@ const footerLinks = [
       { label: 'About', to: '/about' },
       { label: 'Blog', to: '/blog' },
       { label: 'Cyber hygiene guide', to: '/cyber-hygiene' },
+      { label: 'Website self-check', to: '/self-check' },
       { label: 'Client login', to: '/client/login' },
     ],
   },
