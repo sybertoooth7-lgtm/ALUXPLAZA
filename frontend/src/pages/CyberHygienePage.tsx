@@ -66,6 +66,7 @@ const ui = {
     sw: 'Ukaguzi wetu wa haraka na tathmini zimeundwa kwa biashara ndogo za Kenya.',
   } as Bi,
   ctaButton: { en: 'Request an assessment', sw: 'Omba tathmini' } as Bi,
+  selfCheck: { en: 'Check your website free', sw: 'Kagua tovuti yako bure' } as Bi,
   note: {
     en: 'General guidance, not legal advice. Contact details last checked December 2026. Airtel and other networks: report to your own provider.',
     sw: 'Mwongozo wa jumla, si ushauri wa kisheria. Namba za mawasiliano zilihakikiwa mwisho Desemba 2026. Watumiaji wa Airtel na mitandao mingine: ripoti kwa mtoa huduma wako.',
@@ -614,13 +615,21 @@ export default function CyberHygienePage() {
             <p className="font-text text-site-muted mt-3 max-w-xl leading-relaxed">
               {ui.ctaBody[lang]}
             </p>
-            <Link
-              to="/#contact"
-              className="inline-flex items-center gap-2 mt-6 min-h-12 px-6 rounded bg-site-accent text-site-base font-head font-semibold hover:bg-site-accent-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-text"
-            >
-              {ui.ctaButton[lang]}
-              <ArrowRight className="w-5 h-5" aria-hidden="true" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-4 mt-6">
+              <Link
+                to="/#contact"
+                className="inline-flex items-center gap-2 min-h-12 px-6 rounded bg-site-accent text-site-base font-head font-semibold hover:bg-site-accent-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-text"
+              >
+                {ui.ctaButton[lang]}
+                <ArrowRight className="w-5 h-5" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/self-check"
+                className="font-head text-sm text-site-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-accent rounded"
+              >
+                {ui.selfCheck[lang]}
+              </Link>
+            </div>
           </section>
 
           <p className="font-text text-sm text-site-muted leading-relaxed">{ui.note[lang]}</p>
