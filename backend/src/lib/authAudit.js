@@ -129,7 +129,7 @@ export function isBlockedAddress(address, family) {
   return family === 4 ? isBlockedIPv4(address) : isBlockedIPv6(address);
 }
 
-async function assertPublicTarget(rawUrl) {
+export async function assertPublicTarget(rawUrl) {
   let url;
   try {
     url = new URL(rawUrl);
@@ -183,7 +183,20 @@ async function resolvePublicAddresses(url) {
  * the real hostname even though the socket goes to a specific IP — pinning
  * the IP must not turn a valid cert into a mismatch error.
  */
-function pinnedGet(url, { addresses, timeoutMs = 15000, maxBytes = 5 * 1024 * 1024 }) {
+export function pinnedGet(
+  url,
+  {
+    addresses,
+    timeoutMs = 15000,
+    maxBytes = 5 * 1024 * 1024,
+    // The public self-check identifies itself differently from the admin audit.
+    userAgent = 'AluxPlaza-SecurityAudit/1.0',
+    // When true, a body over maxBytes is cut off and returned as `truncated`
+    // instead of failing the whole request. The admin audit keeps the strict
+    // default; the self-check only needs the start of a home page.
+    truncate = false,
+  }
+) {
   return new Promise((resolve, reject) => {
     const isHttps = url.protocol === 'https:';
     const transport = isHttps ? https : http;
@@ -205,7 +218,7 @@ function pinnedGet(url, { addresses, timeoutMs = 15000, maxBytes = 5 * 1024 * 10
         method: 'GET',
         headers: {
           Host: url.host,
-          'User-Agent': 'AluxPlaza-SecurityAudit/1.0',
+          'User-Agent': userAgent,
           Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         },
         // The pin. `lookup` replaces name resolution entirely, so the socket
@@ -235,25 +248,43 @@ function pinnedGet(url, { addresses, timeoutMs = 15000, maxBytes = 5 * 1024 * 10
       (res) => {
         const chunks = [];
         let size = 0;
+        let settled = false;
         res.on('data', (chunk) => {
+          if (settled) return;
           size += chunk.length;
           // An audit target is an arbitrary hostile page. Cap the body so a
           // huge or infinite response cannot exhaust memory here.
           if (size > maxBytes) {
+            settled = true;
             req.destroy();
-            reject(new Error('Target response too large to audit.'));
+            if (truncate) {
+              resolve({
+                status: res.statusCode,
+                headers: res.headers,
+                body: Buffer.concat(chunks).toString('utf8'),
+                truncated: true,
+              });
+            } else {
+              reject(new Error('Target response too large to audit.'));
+            }
             return;
           }
           chunks.push(chunk);
         });
-        res.on('end', () =>
+        res.on('end', () => {
+          if (settled) return;
+          settled = true;
           resolve({
             status: res.statusCode,
             headers: res.headers,
             body: Buffer.concat(chunks).toString('utf8'),
-          })
-        );
-        res.on('error', reject);
+          });
+        });
+        res.on('error', (err) => {
+          if (settled) return;
+          settled = true;
+          reject(err);
+        });
       }
     );
 
