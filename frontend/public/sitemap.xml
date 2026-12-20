@@ -81,6 +81,11 @@
     <priority>0.4</priority>
   </url>
   <url>
+    <loc>https://aluxplaza.vercel.app/self-check</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://aluxplaza.vercel.app/cyber-hygiene</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
