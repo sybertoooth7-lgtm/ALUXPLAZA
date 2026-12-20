@@ -10,6 +10,27 @@ version number.
 
 ## [Unreleased]
 
+### Added
+
+- Public website self-check at `/self-check` (English and Kiswahili), backed by
+  `POST /api/self-check`. Anyone can check a site they own or manage; the check
+  is passive only: home page, `http://` redirect, `security.txt`, one TLS
+  connection and public SPF/DMARC DNS records, about 20 findings and a score.
+  It reuses the admin audit's SSRF protections (private-address blocklist,
+  pinned sockets, every redirect hop re-checked) and adds: public hostnames on
+  ports 80/443 only, a per-visitor limit, a per-site limit, a cap on concurrent
+  checks and fixed error messages. Results are never stored. Active probing
+  (exposed files, directory listings) is deliberately not part of this endpoint
+  and would need proof of ownership.
+- Cyber hygiene guide at `/cyber-hygiene` (English and Kiswahili) with Kenyan
+  scam guidance and a self-assessment checklist.
+
+### Changed
+
+- `lib/authAudit.js` now exports `assertPublicTarget` and `pinnedGet`, and
+  `pinnedGet` takes optional `userAgent` and `truncate` settings. Behaviour for
+  the admin audit is unchanged.
+
 ### Security
 
 - `VERCEL_PREVIEW_ORIGIN_REGEX` must now be anchored (`^…$`). The allowlist
