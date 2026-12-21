@@ -15,6 +15,12 @@ const BACKUP_CODE_COUNT = 10;
 // formatting sliced 12 characters from an 8-character base64url string,
 // producing "ABCD-EFGH-" with a trailing dash.
 const BACKUP_CODE_BYTES = 10;
+// Cost 10, not the cost 12 range used for passwords: these codes are 80 random
+// bits, so they cannot be guessed from a leaked hash the way a human password
+// can, and enrolment hashes all ten in one request. Still salted bcrypt, as
+// NIST SP 800-63B asks for look-up secrets under 112 bits. The cost is stored
+// inside each hash, so codes issued at cost 12 keep working.
+export const BACKUP_CODE_BCRYPT_COST = 10;
 
 // BREAKING CHANGE (intentional): this used to be
 // sha256(config.jwtSecret) — the same signing secret, reused directly as
@@ -124,7 +130,11 @@ function base32Decode(str) {
  * It is read on every call, not once at start-up, so tests can switch it.
  */
 export function adminMfaRequired() {
-  return String(process.env.ADMIN_MFA_REQUIRED ?? 'true').trim().toLowerCase() !== 'false';
+  return (
+    String(process.env.ADMIN_MFA_REQUIRED ?? 'true')
+      .trim()
+      .toLowerCase() !== 'false'
+  );
 }
 
 /**
@@ -182,7 +192,9 @@ export async function generateBackupCodes() {
   }
   // Hash in parallel: a serial loop makes enabling MFA cost BACKUP_CODE_COUNT
   // x the CPU time of a single hash.
-  const hashedCodes = await Promise.all(plaintextCodes.map((c) => bcrypt.hash(c, 12)));
+  const hashedCodes = await Promise.all(
+    plaintextCodes.map((c) => bcrypt.hash(c, BACKUP_CODE_BCRYPT_COST))
+  );
   return { plaintextCodes, hashedCodes };
 }
 
@@ -190,10 +202,10 @@ export async function verifyBackupCode(code, hashedCodes) {
   const bcrypt = await import('./bcrypt-pool.js');
   const candidate = String(code).trim();
   // Compare against all codes concurrently rather than serially. Sequentially
-  // this is up to BACKUP_CODE_COUNT (10) cost-12 hashes back to back, which is
-  // multiple seconds of pure CPU. The pool keeps that off the event loop, and
-  // running them together also avoids leaking which position matched via
-  // timing.
+  // this is up to BACKUP_CODE_COUNT (10) bcrypt hashes back to back (cost 12 for
+  // codes issued earlier), which can be multiple seconds of pure CPU. The pool
+  // keeps that off the event loop, and running them together also avoids leaking
+  // which position matched via timing.
   const matches = await Promise.all(hashedCodes.map((h) => bcrypt.compare(candidate, h)));
   return matches.indexOf(true);
 }
