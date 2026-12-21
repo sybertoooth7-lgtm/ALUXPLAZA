@@ -43,7 +43,8 @@ async function insertAdmin({ enrolledSecret = null } = {}) {
 const cookieOf = (res) =>
   res.headers['set-cookie'].find((c) => c.startsWith('adminToken=')).split(';')[0];
 
-const login = (app, email) => request(app).post('/api/admin/login').send({ email, password: PASSWORD });
+const login = (app, email) =>
+  request(app).post('/api/admin/login').send({ email, password: PASSWORD });
 
 async function loginCookie(app, email) {
   const res = await login(app, email);
@@ -186,7 +187,10 @@ describe('admin without MFA while MFA is required', () => {
     expect(after.status).toBe(200);
     const me = await request(app).get('/api/admin/me').set('Cookie', [cookie]);
     expect(me.body.mfaEnrollmentRequired).toBe(false);
-  });
+    // Longer limit for this test only: it really hashes ten backup codes with
+    // bcrypt (about 1 s on one idle core, several times that on a busy CI
+    // runner). Everything else in the file keeps Vitest's 5 s default.
+  }, 15_000);
 
   it('never needs a third-party service to draw the QR code (no secret leaves the server)', async () => {
     const app = buildApp();
@@ -216,7 +220,9 @@ describe('admin with MFA while MFA is required', () => {
       .send({ mfaToken: step1.body.mfaToken, code: computeTOTP(secret) });
     expect(step2.status).toBe(200);
 
-    const res = await request(app).get('/api/admin/probe').set('Cookie', [cookieOf(step2)]);
+    const res = await request(app)
+      .get('/api/admin/probe')
+      .set('Cookie', [cookieOf(step2)]);
     expect(res.status).toBe(200);
   });
 
@@ -271,7 +277,9 @@ describe('ADMIN_MFA_REQUIRED=false', () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ success: true, email: admin.email });
 
-    const probe = await request(app).get('/api/admin/probe').set('Cookie', [cookieOf(res)]);
+    const probe = await request(app)
+      .get('/api/admin/probe')
+      .set('Cookie', [cookieOf(res)]);
     expect(probe.status).toBe(200);
   });
 });
