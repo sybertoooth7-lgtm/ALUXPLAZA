@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { computeTOTP, generateBackupCodes, verifyBackupCode, matchTOTPStep } from '../src/lib/mfa.js';
+import bcrypt from 'bcryptjs';
+import {
+  BACKUP_CODE_BCRYPT_COST,
+  computeTOTP,
+  generateBackupCodes,
+  verifyBackupCode,
+  matchTOTPStep,
+} from '../src/lib/mfa.js';
 
 describe('MFA backup codes', () => {
   it('generates ten 80-bit, correctly formatted codes', async () => {
@@ -13,6 +20,20 @@ describe('MFA backup codes', () => {
     expect(await verifyBackupCode(plaintextCodes[0], hashedCodes)).toBe(0);
     expect(await verifyBackupCode('AAAA-AAAA-AAAA-AAAA', hashedCodes)).toBe(-1);
   }, 30_000);
+
+  it('hashes new codes with salted bcrypt at the backup-code cost', async () => {
+    const { hashedCodes } = await generateBackupCodes();
+
+    expect(BACKUP_CODE_BCRYPT_COST).toBe(10);
+    for (const hash of hashedCodes) expect(bcrypt.getRounds(hash)).toBe(10);
+  }, 15_000);
+
+  it('still accepts a code that was hashed at the old cost of 12', async () => {
+    const code = 'ABCD-EFGH-IJKL-MNOP';
+    const oldHash = bcrypt.hashSync(code, 12);
+
+    expect(await verifyBackupCode(code, [oldHash])).toBe(0);
+  }, 15_000);
 });
 
 describe('TOTP step matching', () => {
