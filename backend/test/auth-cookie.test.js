@@ -51,6 +51,10 @@ function serializeCookie(nodeEnv) {
       ...process.env,
       NODE_ENV: nodeEnv,
       JWT_SECRET: TEST_SIGNING_FILLER,
+      // Production config refuses to start unless each token plane has its own key.
+      JWT_ADMIN_SECRET: 'a'.repeat(40),
+      JWT_CLIENT_SECRET: 'b'.repeat(40),
+      MFA_TOKEN_SECRET: 'c'.repeat(40),
       CORS_ORIGIN: 'https://jinarous.vercel.app',
       FRONTEND_URL: 'https://jinarous.vercel.app',
     },
