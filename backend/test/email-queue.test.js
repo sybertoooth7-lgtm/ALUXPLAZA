@@ -244,4 +244,81 @@ describe('lib/email-queue.js', () => {
     await mod.enqueueEmail('verification', { email: 'a@b.c' }, { fallback });
     expect(fallback).toHaveBeenCalled();
   });
+
+  describe('recovery after a failed start', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('retries, then registers the worker that was requested while it was down', async () => {
+      start.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+      const mod = await load();
+
+      await mod.startEmailQueue();
+      await mod.registerEmailWorker({ verification: vi.fn() });
+      expect(mod.isEmailQueueDisabled()).toBe(true);
+      expect(stop).toHaveBeenCalledTimes(1);
+      expect(work).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(mod.RESTART_BASE_MS);
+      expect(mod.isEmailQueueDisabled()).toBe(false);
+      expect(work).toHaveBeenCalledTimes(1);
+      await mod.stopEmailQueue();
+    });
+
+    it('doubles the delay up to the cap', async () => {
+      start.mockRejectedValue(new Error('down'));
+      const mod = await load();
+      await mod.startEmailQueue();
+
+      await vi.advanceTimersByTimeAsync(mod.RESTART_BASE_MS);
+      expect(start).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(mod.RESTART_BASE_MS);
+      expect(start).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(mod.RESTART_BASE_MS);
+      expect(start).toHaveBeenCalledTimes(3);
+
+      await vi.advanceTimersByTimeAsync(mod.RESTART_MAX_MS * 10);
+      const calls = start.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(mod.RESTART_MAX_MS);
+      expect(start).toHaveBeenCalledTimes(calls + 1);
+      await mod.stopEmailQueue();
+    });
+
+    it('stops retrying once the queue is stopped', async () => {
+      start.mockRejectedValue(new Error('down'));
+      const mod = await load();
+      await mod.startEmailQueue();
+      await mod.stopEmailQueue();
+
+      await vi.advanceTimersByTimeAsync(mod.RESTART_MAX_MS * 2);
+      expect(start).toHaveBeenCalledTimes(1);
+    });
+
+    it('shares one attempt between concurrent callers', async () => {
+      const mod = await load();
+      await Promise.all([mod.startEmailQueue(), mod.startEmailQueue()]);
+      expect(start).toHaveBeenCalledTimes(1);
+    });
+
+    it('restarts if the worker cannot be registered', async () => {
+      const mod = await load();
+      await mod.startEmailQueue();
+      work.mockRejectedValueOnce(new Error('boom'));
+
+      await mod.registerEmailWorker({ verification: vi.fn() });
+      expect(mod.isEmailQueueDisabled()).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(mod.RESTART_BASE_MS);
+      expect(mod.isEmailQueueDisabled()).toBe(false);
+      expect(work).toHaveBeenCalledTimes(2);
+      await mod.stopEmailQueue();
+    });
+  });
 });
