@@ -283,3 +283,22 @@ describe('ADMIN_MFA_REQUIRED=false', () => {
     expect(probe.status).toBe(200);
   });
 });
+
+// ── unreadable secret (changed key or old scheme) ────────────────────────
+describe('login when the stored secret cannot be decrypted', () => {
+  it('rejects a TOTP code cleanly and still accepts a backup code', async () => {
+    const app = buildApp();
+    const { id, email } = await insertAdmin({ enrolledSecret: generateSecret() });
+    await db.query('UPDATE admin_users SET mfa_secret = $1, mfa_backup_codes = $2 WHERE id = $3', [
+      `${'00'.repeat(16)}:00:${'00'.repeat(16)}`,
+      JSON.stringify([bcrypt.hashSync('AAAA-BBBB-CCCC-DDDD', 4)]),
+      id,
+    ]);
+    const challenge = await login(app, email);
+    const verify = (code) =>
+      request(app).post('/api/admin/mfa/verify').send({ mfaToken: challenge.body.mfaToken, code });
+
+    expect((await verify('123456')).status).toBe(401);
+    expect((await verify('AAAA-BBBB-CCCC-DDDD')).status).toBe(200);
+  });
+});
