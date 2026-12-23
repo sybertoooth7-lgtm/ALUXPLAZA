@@ -128,47 +128,56 @@ describe('lib/email.js strict delivery', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('does not throw in strict mode when there is no API key (dev mode)', async () => {
-    // Dev mode has no RESEND_API_KEY, so the send is skipped by design. Throwing
-    // here would make the queue retry a message that can never be sent.
-    delete process.env.RESEND_API_KEY;
-    const { sendVerificationEmail } = await load();
+  const LINK = 'https://example.com/verify?token=abc';
+  const USER = 'user@example.com';
+  const SENDERS = [
+    ['sendVerificationEmail', { email: USER, link: LINK }, ['RESEND_API_KEY', 'FROM_EMAIL']],
+    ['sendPasswordResetEmail', { email: USER, link: LINK }, ['RESEND_API_KEY', 'FROM_EMAIL']],
+    ['sendContactNotification', { id: '1' }, ['RESEND_API_KEY', 'FROM_EMAIL', 'ADMIN_EMAIL']],
+    ['sendNewDeviceAlert', { email: USER }, ['RESEND_API_KEY', 'FROM_EMAIL']],
+  ];
+  const MISSING_CONFIG = SENDERS.flatMap(([name, payload, vars]) =>
+    vars.map((variable) => [name, variable, payload])
+  );
 
-    await expect(
-      sendVerificationEmail(
-        { email: 'user@example.com', link: 'https://example.com/verify?token=abc' },
-        { strict: true }
-      )
-    ).resolves.toBeUndefined();
-    // Cleared here rather than relying on beforeEach: these assertions depend
-    // on the mock having zero calls, and that only held when this file ran
-    // alone. Under the full suite a call from an earlier test leaked through and
-    // failed the assertion, so the check is now self-contained.
-    expect(send.mock.calls.map((c) => c[0]?.html ?? '')).not.toContain(
-      expect.stringContaining('token=abc')
-    );
+  it.each(MISSING_CONFIG)(
+    '%s without %s: throws only in strict mode',
+    async (name, variable, payload) => {
+      delete process.env[variable];
+      const mod = await load();
+
+      await expect(mod[name](payload, { strict: true })).rejects.toThrow(`${variable} not set`);
+      await expect(mod[name](payload)).resolves.toBeUndefined();
+      expect(send).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    ['sendVerificationEmail', {}],
+    ['sendPasswordResetEmail', {}],
+    ['sendNewDeviceAlert', {}],
+  ])('%s without a recipient: throws only in strict mode', async (name, payload) => {
+    const mod = await load();
+
+    await expect(mod[name](payload, { strict: true })).rejects.toThrow(/Missing|No recipient/);
+    await expect(mod[name](payload)).resolves.toBeUndefined();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it('refuses an unsafe link without throwing, even in strict mode', async () => {
-    // Retrying a link that will never match FRONTEND_URL is futile, so this is
-    // a skip rather than a failure — the job completes and stays visible in the
-    // log line rather than burning five retries.
-    send.mockResolvedValue(OK);
-    const { sendVerificationEmail } = await load();
-    send.mockClear();
+  it.each(['sendVerificationEmail', 'sendPasswordResetEmail'])(
+    '%s rejects an unsafe link without leaking it',
+    async (name) => {
+      const mod = await load();
+      const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const payload = { email: USER, link: 'https://evil.example.net/verify?token=secret123' };
 
-    await expect(
-      sendVerificationEmail(
-        { email: 'user@example.com', link: 'https://evil.example.net/verify?token=a' },
-        { strict: true }
-      )
-    ).resolves.toBeUndefined();
+      const err = await mod[name](payload, { strict: true }).catch((e) => e);
+      expect(err.message).toMatch(/does not match FRONTEND_URL/);
+      await expect(mod[name](payload)).resolves.toBeUndefined();
 
-    // Assert on what was sent, not just on a call count: if this ever breaks,
-    // the message below shows exactly which link slipped through.
-    const hosts = send.mock.calls.map(
-      (c) => String(c[0]?.html ?? '').match(/https:\/\/[^"<]+/)?.[0] ?? ''
-    );
-    expect(hosts, 'an unsafe link must never reach Resend').toEqual([]);
-  });
+      expect(send).not.toHaveBeenCalled();
+      expect(JSON.stringify([err.message, errorLog.mock.calls])).not.toContain('secret123');
+      errorLog.mockRestore();
+    }
+  );
 });
