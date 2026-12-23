@@ -172,7 +172,10 @@ router.post(
  */
 router.post(
   '/mfa/verify',
-  [body('mfaToken').isString().trim().notEmpty(), body('code').isString().trim().isLength({ max: 64 }).notEmpty()],
+  [
+    body('mfaToken').isString().trim().notEmpty(),
+    body('code').isString().trim().isLength({ max: 64 }).notEmpty(),
+  ],
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -216,7 +219,9 @@ router.post(
       // holder obtained with the password) would mint a fresh session cookie;
       // middleware/auth.js would then reject every request made with it.
       if (user.disabled_at) {
-        return res.status(401).json({ error: 'Invalid or expired MFA token. Please log in again.' });
+        return res
+          .status(401)
+          .json({ error: 'Invalid or expired MFA token. Please log in again.' });
       }
 
       // Guessing the 6-digit code was previously bounded only by the per-IP
@@ -239,8 +244,15 @@ router.post(
         });
       }
 
-      const secret = decryptSecret(user.mfa_secret);
-      const totpStep = matchTOTPStep(secret, req.body.code);
+      // A secret written under another key cannot be decrypted. Backup codes are
+      // bcrypt hashes that do not depend on that key, so they must still work.
+      let secret = null;
+      try {
+        secret = decryptSecret(user.mfa_secret);
+      } catch (err) {
+        console.error(`[admin] cannot decrypt MFA secret for user ${user.id}: ${err.message}`);
+      }
+      const totpStep = secret ? matchTOTPStep(secret, req.body.code) : null;
       let codeValid = totpStep !== null;
       let usedBackup = false;
 
