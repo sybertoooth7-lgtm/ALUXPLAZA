@@ -36,9 +36,23 @@ export const QUEUE_OPTIONS = {
   deleteAfterSeconds: 86400,
 };
 
+// Delay before restarting a queue that failed to start: doubles each time, up to
+// the cap, and never gives up, so a long database outage still recovers.
+export const RESTART_BASE_MS = 5000;
+export const RESTART_MAX_MS = 5 * 60 * 1000;
+
 let boss = null;
 let started = false;
+// True while there is no working queue: permanently without DATABASE_URL,
+// otherwise only until a restart succeeds.
 let disabled = false;
+let starting = null;
+let restartTimer = null;
+let restarts = 0;
+// Kept so that a restarted queue gets its worker back.
+let workerSenders = null;
+// Bumped by stopEmailQueue() so an in-flight start knows to abandon itself.
+let generation = 0;
 
 export function isEmailQueueDisabled() {
   return disabled;
@@ -66,15 +80,79 @@ export async function ensureEmailQueue(bossInstance) {
   }
 }
 
+async function discard(instance) {
+  try {
+    // Also needed after a failed start(), which can leave connections and timers open.
+    await instance?.stop({ graceful: false });
+  } catch (err) {
+    console.error('[email-queue] error while discarding instance:', err.message);
+  }
+}
+
+function scheduleRestart() {
+  if (restartTimer) return;
+  const delay = Math.min(RESTART_BASE_MS * 2 ** restarts, RESTART_MAX_MS);
+  restarts += 1;
+  console.warn(`[email-queue] Retrying in ${delay / 1000}s.`);
+  restartTimer = setTimeout(() => {
+    restartTimer = null;
+    startEmailQueue();
+  }, delay);
+  // A pending retry must not keep the process alive.
+  restartTimer.unref?.();
+}
+
+async function attemptStart(connectionString) {
+  const myGeneration = generation;
+  let instance = null;
+  try {
+    instance = new PgBoss({
+      connectionString,
+      schema: 'pgboss',
+      // pg-boss owns the pgboss schema; letting it CREATE SCHEMA would need a
+      // privilege many managed Postgres roles don't grant. A migration creates
+      // the schema instead, and pg-boss creates its own tables inside it.
+      createSchema: false,
+    });
+    instance.on('error', (err) => console.error('[email-queue] error:', err.message));
+    await instance.start();
+    await ensureEmailQueue(instance);
+    if (workerSenders) await attachWorker(instance, workerSenders);
+  } catch (err) {
+    await discard(instance);
+    if (myGeneration !== generation) return null;
+    console.error(
+      `[email-queue] could not start (${err.message}). ` +
+        'Sending in-process without retries until the queue recovers.'
+    );
+    disabled = true;
+    scheduleRestart();
+    return null;
+  }
+
+  if (myGeneration !== generation) {
+    await discard(instance);
+    return null;
+  }
+  boss = instance;
+  started = true;
+  disabled = false;
+  restarts = 0;
+  console.log('[email-queue] Started.');
+  return boss;
+}
+
 /**
- * Starts the queue. Safe to call once at boot; idempotent thereafter.
+ * Starts the queue. Safe to call repeatedly; concurrent calls share one attempt.
  *
  * Degrades to disabled rather than throwing: a failure to bring up the queue
  * must not stop the API from serving requests, or a queue problem becomes a
- * total outage. Sends then fall back to the old in-process path.
+ * total outage. Sends then fall back to the old in-process path, and the start
+ * is retried in the background with backoff.
  */
 export async function startEmailQueue() {
-  if (boss || disabled) return boss;
+  if (started) return boss;
+  if (starting) return starting;
 
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
@@ -83,31 +161,12 @@ export async function startEmailQueue() {
     return null;
   }
 
-  try {
-    boss = new PgBoss({
-      connectionString,
-      schema: 'pgboss',
-      // pg-boss owns the pgboss schema; letting it CREATE SCHEMA would need a
-      // privilege many managed Postgres roles don't grant. A migration creates
-      // the schema instead, and pg-boss creates its own tables inside it.
-      createSchema: false,
-    });
-    boss.on('error', (err) => console.error('[email-queue] error:', err.message));
-    await boss.start();
-    await ensureEmailQueue(boss);
-    started = true;
-    console.log('[email-queue] Started.');
-  } catch (err) {
-    console.error(
-      `[email-queue] FATAL: could not start (${err.message}). ` +
-        'Falling back to in-process sending; emails will not be retried.'
-    );
-    boss = null;
-    disabled = true;
-    return null;
-  }
-
-  return boss;
+  clearTimeout(restartTimer);
+  restartTimer = null;
+  starting = attemptStart(connectionString).finally(() => {
+    starting = null;
+  });
+  return starting;
 }
 
 /**
@@ -119,12 +178,28 @@ export async function startEmailQueue() {
  * the outcome rather than trusting the return value.
  */
 export async function registerEmailWorker(senders) {
+  workerSenders = senders;
   if (!boss || !started) {
-    console.warn('[email-queue] registerEmailWorker called before start; no worker registered.');
+    console.warn('[email-queue] Queue not up yet; the worker will be registered when it starts.');
     return;
   }
 
-  await boss.work(QUEUE_EMAIL, { batchSize: 1 }, async (arg) => {
+  try {
+    await attachWorker(boss, senders);
+  } catch (err) {
+    // A queue without a worker accepts jobs and never sends them, so restart it.
+    console.error(`[email-queue] could not register worker: ${err.message}`);
+    const failed = boss;
+    boss = null;
+    started = false;
+    disabled = true;
+    await discard(failed);
+    scheduleRestart();
+  }
+}
+
+async function attachWorker(instance, senders) {
+  await instance.work(QUEUE_EMAIL, { batchSize: 1 }, async (arg) => {
     // Tolerant of both handler shapes. pg-boss documents a batch array, but
     // destructuring a single job object here would throw on every send and
     // quietly burn all five retries, which is the worst possible failure mode
@@ -191,6 +266,11 @@ export async function enqueueEmail(kind, payload, { fallback } = {}) {
 }
 
 export async function stopEmailQueue() {
+  generation += 1;
+  clearTimeout(restartTimer);
+  restartTimer = null;
+  restarts = 0;
+  workerSenders = null;
   if (!boss) return;
   try {
     await boss.stop();
