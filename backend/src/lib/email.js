@@ -69,6 +69,15 @@ async function sendOrThrow(payload) {
   return result;
 }
 
+// Handles a send that cannot be attempted (missing configuration, missing
+// recipient, rejected link). In strict mode it throws: resolving would make
+// pg-boss record the job as delivered. The reason is stored with the failed job,
+// so it must never contain an address or a tokenised link.
+function skip(reason, strict) {
+  console.log(`[email] ${reason}`);
+  if (strict) throw new EmailDeliveryError(reason);
+}
+
 // Sends an email, throwing on failure only when `strict` is set.
 //
 // Non-strict (the default) keeps the historical behaviour of logging and
@@ -81,16 +90,13 @@ export async function sendContactNotification(
   { strict = false } = {}
 ) {
   if (!resend) {
-    console.log('[email] RESEND_API_KEY not set — skipping notification.');
-    return;
+    return skip('RESEND_API_KEY not set — skipping notification.', strict);
   }
   if (!FROM_EMAIL) {
-    console.log('[email] FROM_EMAIL not set — skipping notification.');
-    return;
+    return skip('FROM_EMAIL not set — skipping notification.', strict);
   }
   if (!ADMIN_EMAIL) {
-    console.log('[email] ADMIN_EMAIL not set — skipping notification.');
-    return;
+    return skip('ADMIN_EMAIL not set — skipping notification.', strict);
   }
 
   const safeMessage = typeof message === 'string' ? message : String(message || '');
@@ -126,25 +132,24 @@ export async function sendVerificationEmail(
   { strict = false } = {}
 ) {
   if (!email || !link) {
-    console.log('[email] Missing recipient or link — skipping verification email.');
-    return;
+    return skip('Missing recipient or link — skipping verification email.', strict);
   }
   if (!isSafeLink(link)) {
-    console.error(
-      '[email] Refusing to send verification email: link does not match FRONTEND_URL.',
-      { link }
-    );
+    // The link carries a live token, so it is deliberately not logged.
+    const reason = 'Refusing to send verification email: link does not match FRONTEND_URL.';
+    console.error(`[email] ${reason}`);
+    if (strict) throw new EmailDeliveryError(reason);
     return;
   }
   if (!resend) {
     console.log(
       `[email] RESEND_API_KEY not set — skipping verification email. Link would be: ${link}`
     );
+    if (strict) throw new EmailDeliveryError('RESEND_API_KEY not set');
     return;
   }
   if (!FROM_EMAIL) {
-    console.log('[email] FROM_EMAIL not set — skipping verification email.');
-    return;
+    return skip('FROM_EMAIL not set — skipping verification email.', strict);
   }
 
   const safeUrl = escapeHtml(link);
@@ -173,25 +178,24 @@ export async function sendPasswordResetEmail(
   { strict = false } = {}
 ) {
   if (!email || !link) {
-    console.log('[email] Missing recipient or link — skipping password reset email.');
-    return;
+    return skip('Missing recipient or link — skipping password reset email.', strict);
   }
   if (!isSafeLink(link)) {
-    console.error(
-      '[email] Refusing to send password reset email: link does not match FRONTEND_URL.',
-      { link }
-    );
+    // The link carries a live token, so it is deliberately not logged.
+    const reason = 'Refusing to send password reset email: link does not match FRONTEND_URL.';
+    console.error(`[email] ${reason}`);
+    if (strict) throw new EmailDeliveryError(reason);
     return;
   }
   if (!resend) {
     console.log(
       `[email] RESEND_API_KEY not set — skipping password reset email. Link would be: ${link}`
     );
+    if (strict) throw new EmailDeliveryError('RESEND_API_KEY not set');
     return;
   }
   if (!FROM_EMAIL) {
-    console.log('[email] FROM_EMAIL not set — skipping password reset email.');
-    return;
+    return skip('FROM_EMAIL not set — skipping password reset email.', strict);
   }
 
   const safeUrl = escapeHtml(link);
@@ -220,16 +224,13 @@ export async function sendNewDeviceAlert(
   { strict = false } = {}
 ) {
   if (!resend) {
-    console.log('[email] RESEND_API_KEY not set — skipping new-device alert.');
-    return;
+    return skip('RESEND_API_KEY not set — skipping new-device alert.', strict);
   }
   if (!FROM_EMAIL) {
-    console.log('[email] FROM_EMAIL not set — skipping new-device alert.');
-    return;
+    return skip('FROM_EMAIL not set — skipping new-device alert.', strict);
   }
   if (!email) {
-    console.log('[email] No recipient email — skipping new-device alert.');
-    return;
+    return skip('No recipient email — skipping new-device alert.', strict);
   }
 
   const safeEmail = escapeHtml(email);
