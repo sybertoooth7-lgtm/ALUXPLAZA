@@ -21,10 +21,7 @@ if (jwtSecret && jwtSecret.length < 32) {
   if (isProduction) fatalErrors.push(message);
   else warnings.push(message);
 }
-if (
-  jwtSecret === 'your-64-char-random-secret-here-change-me' ||
-  jwtSecret === 'secret'
-) {
+if (jwtSecret === 'your-64-char-random-secret-here-change-me' || jwtSecret === 'secret') {
   const message =
     'JWT_SECRET appears to be a default or publicly known value. Please replace it with a random secret.';
   if (isProduction) fatalErrors.push(message);
@@ -93,13 +90,18 @@ if (!mfaEncryptionKey) {
     'MFA_ENCRYPTION_KEY is not set. Falling back to a key derived from JWT_SECRET — set a dedicated MFA_ENCRYPTION_KEY (32+ random bytes) so a leaked JWT_SECRET cannot also decrypt stored MFA secrets.'
   );
 } else if (mfaEncryptionKey.length < 32) {
-  warnings.push(
-    'MFA_ENCRYPTION_KEY is too short. It should be at least 32 characters for security.'
-  );
+  const message = 'MFA_ENCRYPTION_KEY is too short. It must be at least 32 characters.';
+  if (isProduction) fatalErrors.push(message);
+  else warnings.push(message);
 }
 
 // Mandatory admin MFA is on unless ADMIN_MFA_REQUIRED is exactly "false".
-if (isProduction && String(process.env.ADMIN_MFA_REQUIRED ?? '').trim().toLowerCase() === 'false') {
+if (
+  isProduction &&
+  String(process.env.ADMIN_MFA_REQUIRED ?? '')
+    .trim()
+    .toLowerCase() === 'false'
+) {
   warnings.push(
     'ADMIN_MFA_REQUIRED=false: admin accounts can sign in without two-factor authentication. Remove this variable to enforce it.'
   );
