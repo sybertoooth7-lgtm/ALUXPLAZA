@@ -246,4 +246,15 @@ describe('config.js fail-fast validation', () => {
     expect(stderr).toMatch(/no alternation/);
     expect(JSON.parse(stdout.trim()).re).toBeNull();
   });
+
+  it('rejects a short MFA_ENCRYPTION_KEY in production', () => {
+    const { code, output } = runNodeWithEnv({
+      NODE_ENV: 'production',
+      JWT_SECRET: 'kQ7mZx2Rp9LtVb4WnJf8CyU3HdEa6Ns1Mg5X',
+      CORS_ORIGIN: 'https://example.com',
+      MFA_ENCRYPTION_KEY: 'too-short',
+    });
+    expect(code).not.toBe(0);
+    expect(output).toMatch(/MFA_ENCRYPTION_KEY is too short/);
+  });
 });
