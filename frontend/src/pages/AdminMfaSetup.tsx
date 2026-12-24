@@ -12,6 +12,7 @@ import MfaSetup from '@/components/MfaSetup';
 export default function AdminMfaSetup() {
   const navigate = useNavigate();
   const [ready, setReady] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
 
   useEffect(() => {
     let mounted = true;
@@ -40,7 +41,14 @@ export default function AdminMfaSetup() {
   }, [navigate]);
 
   async function handleLogout() {
-    await secureFetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
+    setLogoutError('');
+    // POST - must go through secureFetch so the CSRF header is sent.
+    const res = await secureFetch('/api/admin/logout', { method: 'POST' }).catch(() => null);
+    // 401 means the session is already dead. Any other failure leaves it live.
+    if (!res || (!res.ok && res.status !== 401)) {
+      setLogoutError('Could not sign you out. You are still signed in, so please try again.');
+      return;
+    }
     navigate('/admin/login');
   }
 
@@ -59,8 +67,8 @@ export default function AdminMfaSetup() {
           Set up two-factor authentication
         </h1>
         <p className="text-muted-foreground text-sm">
-          Two-factor authentication is required for all admin accounts. Set it up now to continue
-          to the admin area.
+          Two-factor authentication is required for all admin accounts. Set it up now to continue to
+          the admin area.
         </p>
       </div>
       <MfaSetup onComplete={() => navigate('/admin/dashboard')} />
@@ -70,6 +78,11 @@ export default function AdminMfaSetup() {
       >
         Sign out
       </button>
+      {logoutError && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {logoutError}
+        </p>
+      )}
     </div>
   );
 }
