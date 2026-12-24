@@ -29,36 +29,24 @@ function isEnrollmentPath(req) {
 // stale by security policy, separate from the JWT expiry itself.
 const MAX_TOKEN_AGE_SECONDS = 24 * 60 * 60; // 24 hours
 
+// Both functions below throw on database errors. A caller must never treat a
+// failed write as a revocation, or a failed lookup as "not revoked".
 export async function blocklistToken(jti, expiresAt) {
   if (!jti) return;
-  try {
-    await db.query(
-      `INSERT INTO token_blocklist (jti, expires_at) VALUES ($1, $2) ON CONFLICT (jti) DO NOTHING`,
-      [jti, expiresAt]
-    );
-  } catch (err) {
-    logger.error({ error: err.message, jti }, '[auth] Failed to blocklist token');
-  }
+  await db.query(
+    `INSERT INTO token_blocklist (jti, expires_at) VALUES ($1, $2) ON CONFLICT (jti) DO NOTHING`,
+    [jti, expiresAt]
+  );
 }
 
 export async function isBlocklisted(jti) {
   if (!jti) return false;
-  try {
-    // Check both that the token is in the blocklist AND that it hasn't expired yet.
-    // Without the expiry check, a revoked token would stay blocked forever, wasting
-    // space in the table. With it, the cleanup job can safely delete expired rows
-    // without worrying about unintentionally un-blocking tokens.
-    const result = await db.query(
-      'SELECT 1 FROM token_blocklist WHERE jti = $1 AND expires_at > NOW()',
-      [jti]
-    );
-    return result.rows.length > 0;
-  } catch (err) {
-    logger.error({ error: err.message, jti }, '[auth] Blocklist check failed');
-    // Fail open on error, but log it. Blocking the user is worse than momentarily
-    // allowing a revoked token in a race condition.
-    return false;
-  }
+  // Expired rows are ignored, so the cleanup job can delete them safely.
+  const result = await db.query(
+    'SELECT 1 FROM token_blocklist WHERE jti = $1 AND expires_at > NOW()',
+    [jti]
+  );
+  return result.rows.length > 0;
 }
 
 export async function requireAuth(req, res, next) {
@@ -106,8 +94,19 @@ export async function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Unauthorized: Wrong token type' });
   }
 
-  // Token was explicitly revoked
-  if (decoded.jti && (await isBlocklisted(decoded.jti))) {
+  // Token was explicitly revoked. Fail closed: if that cannot be checked, the
+  // token is not accepted.
+  let revoked;
+  try {
+    revoked = Boolean(decoded.jti) && (await isBlocklisted(decoded.jti));
+  } catch (err) {
+    logger.error(
+      { error: err.message, sub: decoded.sub, jti: decoded.jti },
+      '[auth] Blocklist check failed'
+    );
+    return res.status(503).json({ error: 'Service temporarily unavailable. Please try again.' });
+  }
+  if (revoked) {
     logger.warn({ ip: req.ip, sub: decoded.sub, jti: decoded.jti }, '[auth] Revoked token used');
     return res.status(401).json({ error: 'Unauthorized: Token has been revoked' });
   }
