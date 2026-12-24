@@ -27,6 +27,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [logoutError, setLogoutError] = useState('');
 
   useEffect(() => {
     let mounted = true;
@@ -59,7 +60,14 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   }, [navigate]);
 
   async function handleLogout() {
-    await secureFetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
+    setLogoutError('');
+    // POST - must go through secureFetch so the CSRF header is sent.
+    const res = await secureFetch('/api/admin/logout', { method: 'POST' }).catch(() => null);
+    // 401 means the session is already dead. Any other failure leaves it live.
+    if (!res || (!res.ok && res.status !== 401)) {
+      setLogoutError('Could not sign you out. You are still signed in, so please try again.');
+      return;
+    }
     clearSentryUser();
     navigate('/admin/login');
   }
@@ -125,6 +133,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           </button>
         </div>
       </header>
+      {logoutError && (
+        <p role="alert" className="px-6 py-3 text-sm text-destructive">
+          {logoutError}
+        </p>
+      )}
 
       <main>{children(admin)}</main>
     </div>
