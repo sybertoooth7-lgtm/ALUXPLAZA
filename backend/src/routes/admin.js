@@ -363,7 +363,13 @@ router.post('/logout', requireAuth, async (req, res) => {
     const expiresAt = req.user.exp
       ? new Date(req.user.exp * 1000)
       : new Date(Date.now() + COOKIE_MAX_AGE_MS);
-    await blocklistToken(req.user.jti, expiresAt);
+    try {
+      await blocklistToken(req.user.jti, expiresAt);
+    } catch (err) {
+      console.error('[admin] Logout revocation failed:', err.message);
+      // Keep the cookie so the admin can retry: the token is still valid.
+      return res.status(503).json({ error: 'Could not sign you out. Please try again.' });
+    }
   }
   res.clearCookie('adminToken', authCookieClearOptions());
   res.json({ success: true });
@@ -447,7 +453,11 @@ router.post(
         const expiresAt = req.user.exp
           ? new Date(req.user.exp * 1000)
           : new Date(Date.now() + COOKIE_MAX_AGE_MS);
-        await blocklistToken(req.user.jti, expiresAt);
+        // The password is already changed, and password_changed_at ends older
+        // sessions, so a failure here must not report the change as failed.
+        await blocklistToken(req.user.jti, expiresAt).catch((err) =>
+          console.error('[admin] Could not blocklist token after password change:', err.message)
+        );
       }
 
       await recordAuditLog({
