@@ -113,6 +113,26 @@ function buildLink(path, token) {
   return `${base}${path}/${encodeURIComponent(token)}`;
 }
 
+// Not awaited, so response time does not depend on whether mail was sent.
+// Call these only after the transaction that stored the token has committed.
+function queueVerificationEmail(email, rawToken) {
+  const link = buildLink('/client/verify-email', rawToken);
+  enqueueEmail(
+    'verification',
+    { email, link },
+    { fallback: () => sendVerificationEmail({ email, link }) }
+  ).catch((err) => console.error('[clientAuth] Verification enqueue failed:', err.message));
+}
+
+function queuePasswordResetEmail(email, rawToken) {
+  const link = buildLink('/client/reset-password', rawToken);
+  enqueueEmail(
+    'password-reset',
+    { email, link },
+    { fallback: () => sendPasswordResetEmail({ email, link }) }
+  ).catch((err) => console.error('[clientAuth] Password-reset enqueue failed:', err.message));
+}
+
 function computeLockoutMinutes(count) {
   if (count <= 3) return 0;
   if (count <= 5) return 15;
@@ -272,24 +292,16 @@ router.post(
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
     try {
+      const rawToken = generateToken();
+
       await withTransaction(async (client) => {
         const clientId = await createClient(client, { companyName, email, passwordHash });
-
-        const rawToken = generateToken();
-        const tokenHash = hashToken(rawToken);
         const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
-
-        await createVerificationToken(client, clientId, tokenHash, expiresAt);
-
-        enqueueEmail(
-          'verification',
-          { email, link: buildLink('/client/verify-email', rawToken) },
-          {
-            fallback: () =>
-              sendVerificationEmail({ email, link: buildLink('/client/verify-email', rawToken) }),
-          }
-        ).catch((err) => console.error('[clientAuth] Verification enqueue failed:', err.message));
+        await createVerificationToken(client, clientId, hashToken(rawToken), expiresAt);
       });
+
+      // Only after COMMIT: the link must already work when the email arrives.
+      queueVerificationEmail(email, rawToken);
 
       res.status(200).json({ message: ENUM_MSG.signup });
     } catch (err) {
@@ -343,7 +355,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const { email } = req.body;
 
-    await withTransaction(async (client) => {
+    const rawToken = await withTransaction(async (client) => {
       const result = await client.query(
         `SELECT id, email_verified, disabled_at FROM clients WHERE email = $1 FOR UPDATE`,
         [email]
@@ -355,23 +367,17 @@ router.post(
       const clientId = result.rows[0].id;
       await invalidateVerificationTokens(client, clientId);
 
-      const rawToken = generateToken();
-      const tokenHash = hashToken(rawToken);
+      const token = generateToken();
+      const tokenHash = hashToken(token);
       const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
 
       await createVerificationToken(client, clientId, tokenHash, expiresAt);
 
-      enqueueEmail(
-        'verification',
-        { email, link: buildLink('/client/verify-email', rawToken) },
-        {
-          fallback: () =>
-            sendVerificationEmail({ email, link: buildLink('/client/verify-email', rawToken) }),
-        }
-      ).catch((err) =>
-        console.error('[clientAuth] Resend verification enqueue failed:', err.message)
-      );
+      return token;
     });
+
+    // Only after COMMIT: the link must already work when the email arrives.
+    if (rawToken) queueVerificationEmail(email, rawToken);
 
     res.status(200).json({ message: ENUM_MSG.resend });
   })
@@ -384,7 +390,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const { email } = req.body;
 
-    await withTransaction(async (client) => {
+    const rawToken = await withTransaction(async (client) => {
       const result = await client.query(
         `SELECT id, disabled_at FROM clients WHERE email = $1 FOR UPDATE`,
         [email]
@@ -395,21 +401,17 @@ router.post(
       const clientId = result.rows[0].id;
       await invalidatePasswordResetTokens(client, clientId);
 
-      const rawToken = generateToken();
-      const tokenHash = hashToken(rawToken);
+      const token = generateToken();
+      const tokenHash = hashToken(token);
       const expiresAt = new Date(Date.now() + RESET_TTL_MS);
 
       await createPasswordResetToken(client, clientId, tokenHash, expiresAt);
 
-      enqueueEmail(
-        'password-reset',
-        { email, link: buildLink('/client/reset-password', rawToken) },
-        {
-          fallback: () =>
-            sendPasswordResetEmail({ email, link: buildLink('/client/reset-password', rawToken) }),
-        }
-      ).catch((err) => console.error('[clientAuth] Password-reset enqueue failed:', err.message));
+      return token;
     });
+
+    // Only after COMMIT: the link must already work when the email arrives.
+    if (rawToken) queuePasswordResetEmail(email, rawToken);
 
     res.status(200).json({ message: ENUM_MSG.resetReq });
   })
@@ -607,20 +609,29 @@ router.post(
   '/logout',
   asyncHandler(async (req, res) => {
     const token = req.cookies?.clientToken;
-    if (!token) return res.json({ success: true });
-
-    try {
-      const decoded = jwt.verify(token, config.jwtClientSecret, { algorithms: ['HS256'] });
-      if (decoded.type !== 'client_access') throw new Error('wrong token type');
-      if (decoded.jti) {
-        const expiresAt = decoded.exp
-          ? new Date(decoded.exp * 1000)
-          : new Date(Date.now() + COOKIE_MAX_AGE_MS);
-        await blocklistToken(db, decoded.jti, expiresAt);
-        await deleteSession(db, decoded.jti);
+    let decoded = null;
+    if (token) {
+      try {
+        decoded = jwt.verify(token, config.jwtClientSecret, { algorithms: ['HS256'] });
+      } catch {
+        // An invalid or expired token cannot be used, so there is nothing to revoke.
       }
-    } catch {
-      // ignore invalid/expired token on logout
+    }
+
+    if (decoded?.type === 'client_access' && decoded.jti) {
+      const expiresAt = decoded.exp
+        ? new Date(decoded.exp * 1000)
+        : new Date(Date.now() + COOKIE_MAX_AGE_MS);
+      try {
+        await withTransaction(async (conn) => {
+          await blocklistToken(conn, decoded.jti, expiresAt);
+          await deleteSession(conn, decoded.jti);
+        });
+      } catch (err) {
+        console.error('[clientAuth] Logout revocation failed:', err.message);
+        // Keep the cookie so the user can retry: the token is still valid.
+        return res.status(503).json({ error: 'Could not sign you out. Please try again.' });
+      }
     }
 
     clearAuthCookie(res);
