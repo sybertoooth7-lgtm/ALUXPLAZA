@@ -77,7 +77,14 @@ async function insertAdmin(role) {
 function adminToken(admin, { issuedSecondsAgo = 0 } = {}) {
   const iat = Math.floor(Date.now() / 1000) - issuedSecondsAgo;
   return jwt.sign(
-    { sub: admin.id, email: admin.email, role: admin.role, jti: crypto.randomUUID(), iat, type: 'admin_access' },
+    {
+      sub: admin.id,
+      email: admin.email,
+      role: admin.role,
+      jti: crypto.randomUUID(),
+      iat,
+      type: 'admin_access',
+    },
     process.env.JWT_ADMIN_SECRET || process.env.JWT_SECRET,
     { expiresIn: '2h' }
   );
@@ -178,7 +185,7 @@ describe('login refuses a closed account without revealing that it is closed', (
     expect(closedRes.body).toEqual(unknownRes.body);
   });
 
-  it('a closed AND locked account with the correct password still gets 401, not the 423 lockout message', async () => {
+  it('a closed AND locked account with the correct password still gets a plain 401', async () => {
     const app = buildApp();
     const { email } = await insertClient({ disabledSql: 'NOW()' });
     await db.query(`UPDATE clients SET locked_until = NOW() + interval '1 hour' WHERE email = $1`, [
