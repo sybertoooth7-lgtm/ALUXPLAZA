@@ -19,13 +19,20 @@ import {
   sendPasswordResetEmail,
   sendContactNotification,
   sendNewDeviceAlert,
+  sendAccountLockedEmail,
 } from './lib/email.js';
 
 import { attachCspNonce, helmetMiddleware, securityHeaders } from './middleware/helmetConfig.js';
 import { setCsrfCookie, verifyCsrfToken } from './middleware/csrf.js';
 import { isAllowedOrigin } from './lib/origins.js';
 import { shield } from './middleware/shieldMiddleware.js';
-import { limiter, statusLimiter, authLimiter, signupLimiter, mfaLimiter } from './middleware/rate-limit.js';
+import {
+  limiter,
+  statusLimiter,
+  authLimiter,
+  signupLimiter,
+  mfaLimiter,
+} from './middleware/rate-limit.js';
 import { verifyLimiter } from './middleware/verify-rate-limit.js';
 import { requireAuth } from './middleware/auth.js';
 import { requireClientAuth } from './middleware/clientAuth.js';
@@ -280,6 +287,7 @@ async function main() {
         'password-reset': (p) => sendPasswordResetEmail(p, { strict: true }),
         'contact-notification': (p) => sendContactNotification(p, { strict: true }),
         'new-device-alert': (p) => sendNewDeviceAlert(p, { strict: true }),
+        'account-locked': (p) => sendAccountLockedEmail(p, { strict: true }),
       })
     )
     .catch((err) => console.error('[email-queue] startup failed:', err.message));
