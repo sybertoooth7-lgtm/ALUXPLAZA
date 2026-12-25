@@ -74,14 +74,15 @@ describe('POST /api/admin/login — sign-in as it must keep working', () => {
     expect(res.headers['set-cookie']?.some((c) => c.startsWith('adminToken='))).toBe(true);
   });
 
-  it('an active locked account that proves the password still gets the 423 lockout message', async () => {
+  it('an active locked account gets a plain 401, even with the correct password', async () => {
     const app = buildApp();
     const admin = await insertAdmin({ locked: true });
 
     const res = await login(app, admin.email);
 
-    expect(res.status).toBe(423);
-    expect(res.body.retryAfter).toBeGreaterThan(0);
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'Invalid credentials' });
+    expect(res.headers['set-cookie']).toBeUndefined();
   });
 });
 
@@ -127,7 +128,7 @@ describe('POST /api/admin/login — a disabled account is refused like a wrong p
     expect(res.headers['set-cookie']).toBeUndefined();
   });
 
-  it('stays 401, not the 423 lockout page, even when the account is also locked', async () => {
+  it('stays 401 even when the account is also locked', async () => {
     const app = buildApp();
     const admin = await insertAdmin({ disabled: true, locked: true });
 
