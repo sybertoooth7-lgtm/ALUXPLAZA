@@ -17,7 +17,11 @@ import {
   DUMMY_HASH,
 } from '../middleware/loginAudit.js';
 import { parseExpiryToMs } from '../lib/parseExpiry.js';
-import { sendVerificationEmail, sendPasswordResetEmail } from '../lib/email.js';
+import {
+  sendVerificationEmail,
+  sendPasswordResetEmail,
+  sendAccountLockedEmail,
+} from '../lib/email.js';
 import { enqueueEmail } from '../lib/email-queue.js';
 import { requireClientAuth } from '../middleware/clientAuth.js';
 import { rotateCsrfToken } from '../middleware/csrf.js';
@@ -280,6 +284,14 @@ async function deleteSession(conn, jti) {
   await conn.query(`DELETE FROM client_sessions WHERE jti = $1`, [jti]);
 }
 
+// Not awaited, so the response takes no longer when an email is sent.
+function queueAccountLockedEmail(email) {
+  const payload = { email, link: `${config.frontendUrl}/client/forgot-password` };
+  enqueueEmail('account-locked', payload, {
+    fallback: () => sendAccountLockedEmail(payload),
+  }).catch((err) => console.error('[clientAuth] Lockout email enqueue failed:', err.message));
+}
+
 // The database does the counting, so parallel failures cannot overwrite each
 // other with the same value.
 async function recordAccountFailure(clientId) {
@@ -290,11 +302,22 @@ async function recordAccountFailure(clientId) {
   );
   const minutes = computeLockoutMinutes(rows[0]?.failed_login_count ?? 0);
   if (minutes === 0) return;
-  // GREATEST: a slower request must never shorten a newer lockout.
-  await db.query(
-    `UPDATE clients SET locked_until = GREATEST(COALESCE(locked_until, $1), $1) WHERE id = $2`,
-    [new Date(Date.now() + minutes * 60 * 1000), clientId]
+  // GREATEST: a slower request must never shorten a newer lockout. The row lock
+  // means that of several parallel failures only one sees `newly_locked`.
+  const now = new Date();
+  const lock = await db.query(
+    `WITH prev AS (
+       SELECT id, locked_until FROM clients WHERE id = $2 FOR UPDATE
+     )
+     UPDATE clients t SET locked_until = GREATEST(COALESCE(t.locked_until, $1), $1)
+     FROM prev WHERE t.id = prev.id
+     RETURNING t.email, t.disabled_at,
+       (prev.locked_until IS NULL OR prev.locked_until <= $3) AS newly_locked`,
+    [new Date(now.getTime() + minutes * 60 * 1000), clientId, now]
   );
+  const row = lock.rows[0];
+  // Closed and disabled accounts are never emailed.
+  if (row?.newly_locked && !row.disabled_at) queueAccountLockedEmail(row.email);
 }
 
 // ── Routes ────────────────────────────────────────────────────────────────
