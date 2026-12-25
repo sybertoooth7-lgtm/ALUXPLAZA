@@ -280,6 +280,23 @@ async function deleteSession(conn, jti) {
   await conn.query(`DELETE FROM client_sessions WHERE jti = $1`, [jti]);
 }
 
+// The database does the counting, so parallel failures cannot overwrite each
+// other with the same value.
+async function recordAccountFailure(clientId) {
+  const { rows } = await db.query(
+    `UPDATE clients SET failed_login_count = COALESCE(failed_login_count, 0) + 1
+     WHERE id = $1 RETURNING failed_login_count`,
+    [clientId]
+  );
+  const minutes = computeLockoutMinutes(rows[0]?.failed_login_count ?? 0);
+  if (minutes === 0) return;
+  // GREATEST: a slower request must never shorten a newer lockout.
+  await db.query(
+    `UPDATE clients SET locked_until = GREATEST(COALESCE(locked_until, $1), $1) WHERE id = $2`,
+    [new Date(Date.now() + minutes * 60 * 1000), clientId]
+  );
+}
+
 // ── Routes ────────────────────────────────────────────────────────────────
 
 router.post(
@@ -472,52 +489,17 @@ router.post(
     const sessionIp = clientIp === 'unknown' ? null : clientIp;
     const client = await findClientByEmail(db, email);
 
-    // 1. Lockout check first (saves bcrypt work + timing leak)
-    // 1. Password check FIRST, and unconditionally.
-    //
-    // This used to check the lockout before bcrypt, on the theory that it
-    // saved the hash work. That was a user-enumeration oracle in two
-    // independent ways: a locked account got a 423 where a nonexistent email
-    // got a 401 (status code alone enumerates valid accounts), AND a locked
-    // account skipped bcrypt entirely while a nonexistent email paid the full
-    // DUMMY_HASH cost (response time enumerated them too). Running bcrypt
-    // first makes both paths pay the same price.
+    // Password check first, and unconditionally, so that every outcome pays for
+    // one bcrypt comparison.
     const passwordMatches = await bcrypt.compare(password, client?.password_hash || DUMMY_HASH);
 
-    // A closed (disabled) account is treated exactly like a wrong password or an
-    // unknown email: same status, same message, same work done, and it never
-    // reaches the lockout disclosure below. Saying "this account is closed"
-    // would tell anyone holding the password which emails belong to accounts.
+    // Closed and locked accounts are answered exactly like a wrong password or
+    // an unknown email. A different answer for the right password during a
+    // lockout would tell a guesser which password to use once it expires.
     const accountUsable = Boolean(client) && !client.disabled_at;
+    const locked = Boolean(client?.locked_until) && new Date(client.locked_until) > new Date();
 
-    // 2. Lockout is only disclosed once the password is proven correct.
-    //
-    // The legitimate user who typed the right password learns their account
-    // is locked and how long is left; an attacker guessing passwords never
-    // gets past this line and so cannot distinguish a locked real account
-    // from one that does not exist. This is the only ordering that keeps
-    // both properties, and it is the reason the check sits after bcrypt
-    // rather than merely being wrapped in it.
-    if (
-      accountUsable &&
-      client.locked_until &&
-      new Date(client.locked_until) > new Date() &&
-      passwordMatches
-    ) {
-      const remainingSec = Math.ceil((new Date(client.locked_until) - new Date()) / 1000);
-      const minutes = Math.ceil(remainingSec / 60);
-      const wait =
-        remainingSec < 60
-          ? `${remainingSec} second${remainingSec === 1 ? '' : 's'}`
-          : `${minutes} minute${minutes === 1 ? '' : 's'}`;
-      throw new AuthError(
-        `Account temporarily locked due to repeated failed login attempts. Try again in ${wait}.`,
-        423,
-        'ACCOUNT_LOCKED'
-      );
-    }
-
-    if (!accountUsable || !passwordMatches) {
+    const rejectLogin = async () => {
       await logLoginAttempt({
         clientId: client?.id ?? null,
         email,
@@ -532,19 +514,12 @@ router.post(
       // block, because on a heuristic that means locking out real customers.
       await detectDistributedFailure(client?.id ?? null, email, clientIp);
 
-      if (client) {
-        const newCount = (client.failed_login_count || 0) + 1;
-        const lockoutMinutes = computeLockoutMinutes(newCount);
-        const lockedUntil =
-          lockoutMinutes > 0 ? new Date(Date.now() + lockoutMinutes * 60 * 1000) : null;
-        await db.query(
-          `UPDATE clients SET failed_login_count = $1, locked_until = $2 WHERE id = $3`,
-          [newCount, lockedUntil, client.id]
-        );
-      }
+      if (client) await recordAccountFailure(client.id);
 
       throw new AuthError('Invalid credentials', 401);
-    }
+    };
+
+    if (!accountUsable || !passwordMatches || locked) await rejectLogin();
 
     // 3. Email verification gate
     if (!client.email_verified) {
@@ -556,9 +531,14 @@ router.post(
     }
 
     // 4. Success
-    await db.query(`UPDATE clients SET failed_login_count = 0, locked_until = NULL WHERE id = $1`, [
-      client.id,
-    ]);
+    // Conditional, because a parallel guess may have locked the account while
+    // this password was being checked.
+    const reset = await db.query(
+      `UPDATE clients SET failed_login_count = 0, locked_until = NULL
+       WHERE id = $1 AND (locked_until IS NULL OR locked_until <= $2)`,
+      [client.id, new Date()]
+    );
+    if (reset.rowCount === 0) await rejectLogin();
 
     const newDevice = await isNewIp(client.id, clientIp);
     await logLoginAttempt({
