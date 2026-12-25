@@ -507,14 +507,9 @@ describe('POST /api/client/login', () => {
       .post('/api/client/login')
       .set('x-test-ip', ip)
       .send({ email, password });
-    expect(attemptWithCorrectPassword.status).toBe(423);
-    expect(attemptWithCorrectPassword.body.code).toBe('ACCOUNT_LOCKED');
-    // The 423 must tell the caller how long the lockout lasts. The wait was
-    // computed and then discarded, which left the response with no actionable
-    // detail at all.
-    expect(attemptWithCorrectPassword.body.error).toMatch(/try again in/i);
-    // 15-minute lockout => a minute-denominated message, not seconds.
-    expect(attemptWithCorrectPassword.body.error).toMatch(/15 minutes/i);
+    expect(attemptWithCorrectPassword.status).toBe(401);
+    expect(attemptWithCorrectPassword.body.code).toBeUndefined();
+    expect(String(attemptWithCorrectPassword.headers['set-cookie'])).not.toMatch(/clientToken=/);
   });
 
   // ── User enumeration ──────────────────────────────────────────────────
@@ -563,27 +558,18 @@ describe('POST /api/client/login', () => {
     expect(wrongOnLocked.body.code).not.toBe('ACCOUNT_LOCKED');
   });
 
-  it('still returns 423 once the correct password is supplied to a locked account', async () => {
-    // The counterpart to the test above: closing the oracle must not close the
-    // feature. Whoever actually knows the password still learns they are
-    // locked and how long is left, which is the only disclosure that carries
-    // no information an attacker could not already have.
+  it('answers the correct password on a locked account exactly like a wrong one', async () => {
     const app = buildTestApp();
     const { email, password } = await insertVerifiedClient();
     const ip = testIp();
+    const attempt = (pw) =>
+      request(app).post('/api/client/login').set('x-test-ip', ip).send({ email, password: pw });
 
-    for (let i = 0; i < 4; i++) {
-      await request(app)
-        .post('/api/client/login')
-        .set('x-test-ip', ip)
-        .send({ email, password: 'wrong' });
-    }
-    const withCorrectPassword = await request(app)
-      .post('/api/client/login')
-      .set('x-test-ip', ip)
-      .send({ email, password });
-    expect(withCorrectPassword.status).toBe(423);
-    expect(withCorrectPassword.body.code).toBe('ACCOUNT_LOCKED');
+    for (let i = 0; i < 4; i++) await attempt('wrong');
+    const wrong = await attempt('wrong');
+    const right = await attempt(password);
+    expect(right.status).toBe(wrong.status);
+    expect(right.body).toEqual(wrong.body);
   });
 
   it('runs a password hash on the locked-account path, not just the missing-account one', async () => {
