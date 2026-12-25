@@ -145,26 +145,24 @@ router.post(
     const adminEmail = req.user?.email || 'unknown';
 
     try {
+      // One statement: sessions are only removed if their tokens are blocked
+      // too, and a session created meanwhile cannot be deleted without being
+      // blocked. Each block lasts as long as the session's own expiry.
       const { rows } = await db.query(
-        `SELECT jti, expires_at FROM client_sessions WHERE client_id = $1 AND expires_at > NOW()`,
+        `WITH gone AS (
+           DELETE FROM client_sessions WHERE client_id = $1
+           RETURNING jti, expires_at
+         ), blocked AS (
+           INSERT INTO token_blocklist (jti, expires_at)
+           SELECT jti::uuid, expires_at FROM gone WHERE expires_at > NOW()
+           ON CONFLICT (jti) DO NOTHING
+         )
+         SELECT jti FROM gone WHERE expires_at > NOW()`,
         [clientId]
       );
 
       if (rows.length === 0) {
         return res.status(404).json({ error: 'No active sessions found for this client.' });
-      }
-
-      await db.query('DELETE FROM client_sessions WHERE client_id = $1', [clientId]);
-
-      for (const row of rows) {
-        // Block until the token could actually expire, not a fixed 24 hours:
-        // JWT_EXPIRES_IN can be set higher than that, and a shorter block
-        // would let a "revoked" session come back to life.
-        await db.query(
-          `INSERT INTO token_blocklist (jti, expires_at) VALUES ($1, $2)
-         ON CONFLICT (jti) DO NOTHING`,
-          [row.jti, row.expires_at || new Date(Date.now() + 24 * 60 * 60 * 1000)]
-        );
       }
 
       await recordAuditLog({
