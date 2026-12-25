@@ -464,9 +464,9 @@ paths:
       description: >
         Sets the httpOnly `clientToken` session cookie on success.
         Unverified accounts are rejected even with the correct password.
-        After enough failed attempts, the account is time-locked (still
-        rejecting the correct password until the lockout expires) — see
-        `423` below. Rate-limited beyond the general API limit.
+        After enough failed attempts, the account is time-locked. A locked
+        account gets the same `401` as a wrong password, even for the correct
+        password. Rate-limited beyond the general API limit.
       security: [{ csrfToken: [] }]
       requestBody:
         required: true
@@ -499,20 +499,13 @@ paths:
                     type: boolean
                     description: True if this IP hasn't been seen for this account before.
         '401':
-          description: Wrong email or password. Same response either way (no user enumeration).
+          description: Wrong email or password, or a locked or closed account. Same response for all.
           content:
             application/json: { schema: { $ref: '#/components/schemas/Error' } }
         '403':
           description: >
             Missing/invalid CSRF token, **or** the email hasn't been
             verified yet (`code: EMAIL_NOT_VERIFIED`).
-          content:
-            application/json: { schema: { $ref: '#/components/schemas/Error' } }
-        '423':
-          description: >
-            Account is time-locked after too many failed attempts
-            (`code: ACCOUNT_LOCKED`). The correct password is rejected
-            until the lockout expires.
           content:
             application/json: { schema: { $ref: '#/components/schemas/Error' } }
         '429':
@@ -725,7 +718,7 @@ components:
           type: string
         code:
           type: string
-          description: Present on some errors for programmatic handling (e.g. EMAIL_NOT_VERIFIED, ACCOUNT_LOCKED).
+          description: Present on some errors for programmatic handling (e.g. EMAIL_NOT_VERIFIED).
       required: [error]
 
     ValidationError:
