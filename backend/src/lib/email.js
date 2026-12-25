@@ -259,3 +259,50 @@ export async function sendNewDeviceAlert(
     if (strict) throw err;
   }
 }
+
+// Sent once when repeated failed sign-ins lock an account. The sign-in response
+// deliberately does not say so, so this is how the owner finds out. `link` is
+// the password-reset page (clients only); it carries no token.
+export async function sendAccountLockedEmail(
+  { email = '', link = '' } = {},
+  { strict = false } = {}
+) {
+  if (!resend) {
+    return skip('RESEND_API_KEY not set — skipping account-locked email.', strict);
+  }
+  if (!FROM_EMAIL) {
+    return skip('FROM_EMAIL not set — skipping account-locked email.', strict);
+  }
+  if (!email) {
+    return skip('No recipient email — skipping account-locked email.', strict);
+  }
+
+  const intro =
+    'Your Alux Plaza account has been temporarily locked after several failed sign-in attempts. ' +
+    'Sign-in will not work while it is locked, even with the correct password, ' +
+    'and further attempts can extend the lock.';
+  const resetUrl = link && isSafeLink(link) ? link : '';
+  const action = resetUrl
+    ? 'Wait before trying again, or reset your password to unlock the account now:'
+    : 'Wait before trying again. If this keeps happening, contact your Alux Plaza administrator.';
+  const warning = "If these attempts weren't yours, someone may be trying to guess your password.";
+
+  try {
+    await sendOrThrow({
+      from: `Alux Plaza Security <${FROM_EMAIL}>`,
+      to: [email],
+      subject: 'Your Alux Plaza account is temporarily locked',
+      html: `
+        <h2>Account temporarily locked</h2>
+        <p>${intro}</p>
+        <p>${action}</p>
+        ${resetUrl ? `<p><a href="${escapeHtml(resetUrl)}">${escapeHtml(resetUrl)}</a></p>` : ''}
+        <p>${warning}</p>
+      `,
+      text: [intro, action, resetUrl, warning].filter(Boolean).join('\n\n'),
+    });
+  } catch (err) {
+    console.error('[email] error sending account-locked email:', err);
+    if (strict) throw err;
+  }
+}
