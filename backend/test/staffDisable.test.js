@@ -38,7 +38,14 @@ async function insertAdmin(role) {
 function adminToken(admin, { issuedSecondsAgo = 0 } = {}) {
   const iat = Math.floor(Date.now() / 1000) - issuedSecondsAgo;
   return jwt.sign(
-    { sub: admin.id, email: admin.email, role: admin.role, jti: crypto.randomUUID(), iat, type: 'admin_access' },
+    {
+      sub: admin.id,
+      email: admin.email,
+      role: admin.role,
+      jti: crypto.randomUUID(),
+      iat,
+      type: 'admin_access',
+    },
     process.env.JWT_ADMIN_SECRET || process.env.JWT_SECRET,
     { expiresIn: '2h' }
   );

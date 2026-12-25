@@ -334,10 +334,7 @@ export default function AdminSecurity() {
                 them. Set your own here. Changing it signs you out of every session.
               </p>
               <div>
-                <label
-                  htmlFor="current-password"
-                  className="block text-sm text-white/60 mb-1"
-                >
+                <label htmlFor="current-password" className="block text-sm text-white/60 mb-1">
                   Current password
                 </label>
                 <input

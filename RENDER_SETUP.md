@@ -6,11 +6,11 @@ API sleeps and the next request takes up to ~50s to wake it.
 
 ## Architecture
 
-| Piece       | Service                        | Plan             |
-| ----------- | ------------------------------ | ---------------- |
+| Piece       | Service                              | Plan             |
+| ----------- | ------------------------------------ | ---------------- |
 | Frontend    | Vercel (your current production URL) | Free (unchanged) |
-| Backend API | Render web service             | Free             |
-| PostgreSQL  | Neon                           | Free (0.5 GB)    |
+| Backend API | Render web service                   | Free             |
+| PostgreSQL  | Neon                                 | Free (0.5 GB)    |
 
 ## 1. Create the database (Neon)
 
@@ -41,7 +41,7 @@ is what you want for this app.
      `https://your-project.vercel.app` (comma-separated if there are
      several). The app refuses to boot in production without it.
    - **VERCEL_PREVIEW_ORIGIN_REGEX** — optional. Only needed if you want
-     Vercel *preview* deployments to call the API. Preview hostnames look
+     Vercel _preview_ deployments to call the API. Preview hostnames look
      like `<project>-<hash>-<team>.vercel.app`, so they can't be listed in
      `CORS_ORIGIN`; set a regex for your own project/team, anchored with
      `^` and `$` (e.g. `^https://your-project-[a-z0-9]+-your-team\.vercel\.app$`).

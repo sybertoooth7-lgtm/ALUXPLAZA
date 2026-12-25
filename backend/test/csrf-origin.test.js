@@ -62,10 +62,7 @@ describe('CSRF origin check uses the same allowlist as CORS', () => {
 
   it('does not let the preview pattern widen the allowlist beyond its own hosts', () => {
     const lookalike = 'https://jinarous-abc123-example-team.vercel.app.evil.com';
-    const r = probe(
-      { CORS_ORIGIN: PROD, VERCEL_PREVIEW_ORIGIN_REGEX: PREVIEW_REGEX },
-      [lookalike]
-    );
+    const r = probe({ CORS_ORIGIN: PROD, VERCEL_PREVIEW_ORIGIN_REGEX: PREVIEW_REGEX }, [lookalike]);
     expect(r[lookalike]).toBe(403);
   });
 

@@ -43,7 +43,13 @@ beforeAll(async () => {
 
 function adminCookie() {
   const token = jwt.sign(
-    { sub: adminId, email: 'admin@example.com', jti: crypto.randomUUID(), role: 'admin', type: 'admin_access' },
+    {
+      sub: adminId,
+      email: 'admin@example.com',
+      jti: crypto.randomUUID(),
+      role: 'admin',
+      type: 'admin_access',
+    },
     config.jwtAdminSecret,
     { expiresIn: '2h' }
   );

@@ -50,7 +50,7 @@ const RETAINED_AFTER_ERASURE = [
 const NOT_INCLUDED_IN_EXPORT = [
   'Secrets are never exported: password hash, login-session identifiers, verification and password-reset tokens, risk-score share tokens.',
   'Admin staff identities that appear in audit or compliance records are not exported.',
-  'Security-event log entries that mention the address are counted but not reproduced: they describe attack traffic, not the person\'s account.',
+  "Security-event log entries that mention the address are counted but not reproduced: they describe attack traffic, not the person's account.",
   'Copies held by third-party services and in backups are not included.',
 ];
 

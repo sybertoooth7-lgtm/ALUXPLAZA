@@ -182,7 +182,12 @@ export async function recordFailedLogin(ip) {
     const total = await incrementAndCount(METRIC_FAILED_LOGIN, address, FAILED_LOGIN_WINDOW_MS);
 
     if (total >= FAILED_LOGIN_THRESHOLD) {
-      await logSecurityEvent({ ip: address, eventType: 'brute_force', severity: 'high', blocked: true });
+      await logSecurityEvent({
+        ip: address,
+        eventType: 'brute_force',
+        severity: 'high',
+        blocked: true,
+      });
       await blockIp(
         address,
         `${total} failed login attempts in ${FAILED_LOGIN_WINDOW_MS / 60000}min`,

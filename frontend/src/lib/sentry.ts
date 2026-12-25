@@ -74,9 +74,9 @@ function scrubEvent<T extends Event>(event: T): T {
     event.breadcrumbs = event.breadcrumbs.map((b) => scrubValue(b) as Breadcrumb);
   }
   if (event.exception?.values) {
-    event.exception.values = scrubValue(
-      event.exception.values
-    ) as NonNullable<Event['exception']>['values'];
+    event.exception.values = scrubValue(event.exception.values) as NonNullable<
+      Event['exception']
+    >['values'];
   }
   return event;
 }

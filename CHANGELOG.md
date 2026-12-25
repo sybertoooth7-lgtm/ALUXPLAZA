@@ -61,7 +61,7 @@ version number.
   unattributable request shares one bucket (`unknown`) instead of minting
   unlimited ones.
 - A Shield detection now denies the request even when recording the block
-  fails. The 403 was emitted *after* `blockIp()`, and its failure fell into
+  fails. The 403 was emitted _after_ `blockIp()`, and its failure fell into
   the middleware's top-level catch, which calls `next()` — so a database
   hiccup (or an address the column rejects) turned an identified attack into
   an allowed request. Persisting the block is still best-effort; refusing the
@@ -127,7 +127,7 @@ version number.
   current-password check in change-password did not, so a password typed with
   a leading or trailing space produced an account that could never sign in
   (and a secret manager that appends a newline silently did the same).
-- The "last remaining superadmin" guard now counts only *active* superadmins
+- The "last remaining superadmin" guard now counts only _active_ superadmins
   and serialises demote, delete and disable behind a Postgres advisory lock.
   Previously disabled accounts were counted as if usable, and two concurrent
   requests could each see two superadmins and between them remove both.

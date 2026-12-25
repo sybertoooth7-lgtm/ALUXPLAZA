@@ -30,6 +30,13 @@ vi.mock('resend', () => ({
   },
 }));
 
+vi.mock('../src/config.js', () => ({
+  config: {
+    frontendUrl: 'https://example.com',
+    isProduction: false,
+  },
+}));
+
 const load = async () => {
   vi.resetModules();
   return import('../src/lib/email.js');

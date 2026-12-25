@@ -451,9 +451,7 @@ describe('POST /erase', () => {
       `5 distinct IPs failed against client account #${subject.clientId} for [erased] in 30min`
     );
     expect(events.rows.map((r) => r.request_path)).toContain('/api/client/login?email=[erased]');
-    expect(events.rows.map((r) => r.matched_pattern)).toContain(
-      '[erased]:credential_stuffing'
-    );
+    expect(events.rows.map((r) => r.matched_pattern)).toContain('[erased]:credential_stuffing');
     const serialised = JSON.stringify(events.rows).toLowerCase();
     expect(serialised).not.toContain(subject.email.toLowerCase());
 

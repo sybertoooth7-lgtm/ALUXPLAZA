@@ -39,9 +39,7 @@ describe('getClientIp', () => {
 
   it('ignores a req.ip that is missing or not a string', () => {
     expect(getClientIp(request(undefined))).toBe('203.0.113.9');
-    expect(getClientIp({ ip: 42, socket: { remoteAddress: '198.51.100.4' } })).toBe(
-      '198.51.100.4'
-    );
+    expect(getClientIp({ ip: 42, socket: { remoteAddress: '198.51.100.4' } })).toBe('198.51.100.4');
   });
 
   it('uses the legacy connection object when there is no socket', () => {

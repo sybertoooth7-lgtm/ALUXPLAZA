@@ -117,12 +117,7 @@ describe('shield fail-open guard', () => {
     );
 
     expect(mocks.isBlocked).toHaveBeenCalledWith('203.0.113.9');
-    expect(mocks.blockIp).toHaveBeenCalledWith(
-      '203.0.113.9',
-      'sqli: sql_union',
-      'high',
-      'sqli'
-    );
+    expect(mocks.blockIp).toHaveBeenCalledWith('203.0.113.9', 'sqli: sql_union', 'high', 'sqli');
   });
 
   it('denies the first match but does not persist a block until corroborated', async () => {
