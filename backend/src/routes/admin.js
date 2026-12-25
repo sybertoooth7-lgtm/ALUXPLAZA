@@ -44,6 +44,23 @@ function computeLockoutMinutes(failedCount) {
 
 const COOKIE_MAX_AGE_MS = parseExpiryToMs(config.jwtExpiresIn, 8 * 60 * 60 * 1000);
 
+// The database does the counting, so parallel failures cannot overwrite each
+// other with the same value.
+async function recordAccountFailure(userId) {
+  const { rows } = await db.query(
+    `UPDATE admin_users SET failed_login_count = COALESCE(failed_login_count, 0) + 1
+     WHERE id = $1 RETURNING failed_login_count`,
+    [userId]
+  );
+  const minutes = computeLockoutMinutes(rows[0]?.failed_login_count ?? 0);
+  if (minutes === 0) return;
+  // GREATEST: a slower request must never shorten a newer lockout.
+  await db.query(
+    'UPDATE admin_users SET locked_until = GREATEST(COALESCE(locked_until, $1), $1) WHERE id = $2',
+    [new Date(Date.now() + minutes * 60 * 1000), userId]
+  );
+}
+
 /**
  * POST /api/admin/login
  * MFA-aware: if MFA is enabled, returns an mfaToken instead of the full session.
@@ -65,58 +82,34 @@ router.post(
       const result = await db.query('SELECT * FROM admin_users WHERE email = $1', [email]);
       const user = result.rows[0];
 
-      // bcrypt first, unconditionally, and the lockout check only after the
-      // password is proven correct. Returning 423 for a locked account while
-      // returning 401 for a nonexistent one enumerates valid admin accounts:
-      // the attacker sends four wrong passwords and reads the status code.
-      // Disclosing the lockout only on a correct password keeps the useful
-      // message for whoever actually knows the password, and gives an
-      // attacker nothing to distinguish.
+      // bcrypt first, unconditionally, so that every outcome pays for one
+      // comparison. Disabled and locked accounts are then answered exactly like
+      // a wrong password or an unknown email: a different answer for the right
+      // password during a lockout would tell a guesser which password to use
+      // once it expires.
       const passwordMatches = await bcrypt.compare(password, user?.password_hash || DUMMY_HASH);
-
-      // A disabled account is treated exactly like a wrong password or an
-      // unknown email: same status, same message, same work done, and it
-      // never reaches the lockout disclosure below. Saying "this account is
-      // disabled" would tell anyone holding the password which emails belong
-      // to admin accounts.
       const accountUsable = Boolean(user) && !user.disabled_at;
+      const locked = Boolean(user?.locked_until) && new Date(user.locked_until) > new Date();
 
-      if (
-        accountUsable &&
-        user.locked_until &&
-        new Date(user.locked_until) > new Date() &&
-        passwordMatches
-      ) {
-        const remainingSec = Math.ceil((new Date(user.locked_until) - new Date()) / 1000);
-        return res.status(423).json({
-          error: 'Account temporarily locked due to repeated failed login attempts.',
-          retryAfter: remainingSec,
-        });
-      }
-
-      if (!accountUsable || !passwordMatches) {
-        if (user) {
-          const newCount = (user.failed_login_count || 0) + 1;
-          const lockoutMinutes = computeLockoutMinutes(newCount);
-          const lockedUntil =
-            lockoutMinutes > 0 ? new Date(Date.now() + lockoutMinutes * 60 * 1000) : null;
-          await db.query(
-            'UPDATE admin_users SET failed_login_count = $1, locked_until = $2 WHERE id = $3',
-            [newCount, lockedUntil, user.id]
-          );
-        }
+      const rejectLogin = async () => {
+        if (user) await recordAccountFailure(user.id);
         const nowBlocked = await recordFailedLogin(getClientIp(req));
         if (nowBlocked) {
           return res.status(403).json({ error: 'Too many failed attempts. Access denied.' });
         }
         return res.status(401).json({ error: 'Invalid credentials' });
-      }
+      };
 
-      // Successful password auth — reset failure counter
-      await db.query(
-        'UPDATE admin_users SET failed_login_count = 0, locked_until = NULL WHERE id = $1',
-        [user.id]
+      if (!accountUsable || !passwordMatches || locked) return await rejectLogin();
+
+      // Successful password auth: reset the failure counter. Conditional,
+      // because a parallel guess may have locked the account meanwhile.
+      const reset = await db.query(
+        `UPDATE admin_users SET failed_login_count = 0, locked_until = NULL
+         WHERE id = $1 AND (locked_until IS NULL OR locked_until <= $2)`,
+        [user.id, new Date()]
       );
+      if (reset.rowCount === 0) return await rejectLogin();
 
       // === MFA CHECK ===
       // An account marked MFA-enabled with no stored secret cannot complete a
