@@ -62,7 +62,7 @@ async function recordAccountFailure(userId) {
     [userId]
   );
   const minutes = computeLockoutMinutes(rows[0]?.failed_login_count ?? 0);
-  if (minutes === 0) return;
+  if (minutes === 0) return 0;
   // GREATEST: a slower request must never shorten a newer lockout. The row lock
   // means that of several parallel failures only one sees `newly_locked`.
   const now = new Date();
@@ -79,6 +79,7 @@ async function recordAccountFailure(userId) {
   const row = lock.rows[0];
   // Closed and disabled accounts are never emailed.
   if (row?.newly_locked && !row.disabled_at) queueAccountLockedEmail(row.email);
+  return minutes;
 }
 
 /**
@@ -293,24 +294,17 @@ router.post(
       }
 
       if (!codeValid) {
-        // Same escalation as a wrong password. A challenge that keeps being
-        // guessed is indistinguishable from an attacker holding the password.
-        const newCount = (user.failed_login_count || 0) + 1;
-        const lockoutMinutes = computeLockoutMinutes(newCount);
-        const lockedUntil =
-          lockoutMinutes > 0 ? new Date(Date.now() + lockoutMinutes * 60 * 1000) : null;
-        await db.query(
-          'UPDATE admin_users SET failed_login_count = $1, locked_until = $2 WHERE id = $3',
-          [newCount, lockedUntil, user.id]
-        );
+        // Same counter, escalation and email as a wrong password. A challenge
+        // that keeps being guessed means someone holds the password.
+        const lockoutMinutes = await recordAccountFailure(user.id);
 
         // Log failed MFA attempt
         await recordFailedLogin(getClientIp(req));
 
-        if (lockedUntil) {
+        if (lockoutMinutes > 0) {
           return res.status(423).json({
             error: 'Account temporarily locked due to repeated failed login attempts.',
-            retryAfter: Math.ceil((lockedUntil - new Date()) / 1000),
+            retryAfter: lockoutMinutes * 60,
           });
         }
         return res.status(401).json({ error: 'Invalid MFA code.' });
@@ -325,6 +319,19 @@ router.post(
           .json({ error: 'This code has already been used. Wait for the next code.' });
       }
 
+      // Clear any failures recorded while this challenge was being solved.
+      // Conditional, because a parallel guess may have locked the account.
+      const reset = await db.query(
+        `UPDATE admin_users SET failed_login_count = 0, locked_until = NULL
+         WHERE id = $1 AND (locked_until IS NULL OR locked_until <= $2)`,
+        [user.id, new Date()]
+      );
+      if (reset.rowCount === 0) {
+        return res.status(423).json({
+          error: 'Account temporarily locked due to repeated failed login attempts.',
+        });
+      }
+
       // Mark this MFA challenge as consumed so it can never be used again —
       // turns a 5-minute-reusable token into a genuinely single-use one.
       // Only marked on success: a mistyped code should still let the user
@@ -335,12 +342,6 @@ router.post(
           : new Date(Date.now() + 5 * 60 * 1000);
         await blocklistToken(mfaPayload.jti, expiresAt);
       }
-
-      // Clear any failures recorded while this challenge was being solved.
-      await db.query(
-        'UPDATE admin_users SET failed_login_count = 0, locked_until = NULL WHERE id = $1',
-        [user.id]
-      );
 
       // Issue full session
       const jti = crypto.randomUUID();
