@@ -7,10 +7,9 @@ info:
     cybersecurity consultancy platform for SMEs in East Africa (NIST SP
     800-61, PCI DSS, Kenya Data Protection Act 2019).
 
-    This document covers only the **public** and **client-authenticated**
-    surface — the marketing site's contact form, client signup/login/
-    account-management, and the public score-verification link. Admin-only
-    endpoints (`/api/admin/*`) are intentionally out of scope here.
+    This document covers the public, client-authenticated, and admin
+    surfaces — the marketing, client account-management, public
+    score-verification, and administrative operations.
 
     ## Authentication
     Client-authenticated endpoints use an httpOnly `clientToken` session
@@ -44,6 +43,8 @@ tags:
     description: Account creation, sign-in, and credential recovery.
   - name: Client Account
     description: Requires an active client session (clientToken cookie).
+  - name: Admin
+    description: Requires an active admin session (adminToken cookie) and the route-specific role.
 
 security: []
 
@@ -754,8 +755,302 @@ paths:
           content:
             application/json: { schema: { $ref: '#/components/schemas/Error' } }
 
+  /admin/login:
+    post:
+      tags: [Admin]
+      summary: Authenticate an admin
+      responses:
+        '200': { description: Admin session or MFA challenge issued }
+        '400': { description: Invalid request }
+        '401': { description: Invalid credentials }
+        '403': { description: Account locked or otherwise unavailable }
+  /admin/mfa/verify:
+    post:
+      tags: [Admin]
+      summary: Complete admin MFA login
+      responses:
+        '200': { description: Admin session issued }
+        '400': { description: Invalid request }
+        '401': { description: Invalid or expired MFA challenge }
+  /admin/logout:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      responses:
+        '200': { description: Admin session revoked and cookie cleared }
+        '503': { description: Revocation failed; cookie retained }
+  /admin/me:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: Current admin profile }
+        '401': { description: Not authenticated }
+  /admin/me/change-password:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      responses:
+        '200': { description: Password changed }
+        '400': { description: Invalid request }
+        '401': { description: Not authenticated or current password invalid }
+  /admin/compliance-overview:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: Compliance overview }
+  /admin/submissions:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: Submission list }
+  /admin/submissions/{id}/status:
+    patch:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Submission status updated }
+        '400': { description: Invalid request }
+        '404': { description: Submission not found }
+  /admin/submissions/{id}:
+    delete:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Submission deleted }
+        '404': { description: Submission not found }
+  /admin/queue-stats:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: Email queue statistics }
+
+  /admin/mfa/enroll:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      responses:
+        '200': { description: MFA enrollment started }
+  /admin/mfa/verify-enrollment:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      responses:
+        '200': { description: MFA enrollment verified }
+  /admin/mfa/disable:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      responses:
+        '200': { description: MFA disabled }
+  /admin/mfa/regenerate-backup-codes:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      responses:
+        '200': { description: Backup codes regenerated }
+  /admin/mfa/status:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: MFA status }
+
+  /admin/clients:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: Client list }
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      responses:
+        '201': { description: Client created }
+  /admin/clients/{id}/sessions/revoke-all:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Sessions revoked }
+  /admin/clients/{id}/compliance:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Client compliance data }
+  /admin/clients/{id}/compliance/{itemId}:
+    patch:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: itemId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Compliance item updated }
+  /admin/clients/{id}/close:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Client closed }
+
+  /admin/clients/{id}/risk-score-shares:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Risk-score shares }
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '201': { description: Risk-score share created }
+  /admin/clients/{id}/risk-score-shares/{shareId}/revoke:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: shareId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Risk-score share revoked }
+
+  /admin/security/blocks:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: Blocked IP list }
+  /admin/security/blocks/{ip}/unblock:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      parameters:
+        - { name: ip, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: IP unblocked }
+  /admin/security/feedback:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: Security block feedback }
+  /admin/security/events:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: Security events }
+
+  /admin/tools/run:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      responses:
+        '200': { description: Tool run started }
+  /admin/tools/runs:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: Tool runs }
+  /admin/tools/runs/{id}:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Tool run }
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: Admin user list }
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      responses:
+        '201': { description: Admin user created }
+  /admin/users/{id}:
+    delete:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Admin user deleted }
+  /admin/users/{id}/role:
+    patch:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Admin role updated }
+  /admin/users/{id}/disable:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Admin user disabled }
+  /admin/users/{id}/enable:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Admin user enabled }
+
+  /admin/diagnostics/client-ip:
+    get:
+      tags: [Admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: Detected client IP and proxy diagnostics }
+  /admin/data-subjects/export:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      responses:
+        '200': { description: Data subject export started or returned }
+  /admin/data-subjects/erase:
+    post:
+      tags: [Admin]
+      security: [{ adminCookie: [], csrfToken: [] }]
+      responses:
+        '200': { description: Data subject erase completed }
+
 components:
   securitySchemes:
+    adminCookie:
+      type: apiKey
+      in: cookie
+      name: adminToken
+      description: httpOnly admin session cookie set by POST /admin/login.
     clientCookie:
       type: apiKey
       in: cookie
