@@ -1,6 +1,6 @@
 // Regression tests: parallel failed logins are all counted, and a session
 // revocation that fails changes nothing, so it can be retried.
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import cookieParser from 'cookie-parser';
@@ -18,6 +18,11 @@ app.use('/client', clientAuthRoutes);
 app.use('/sessions', clientSessionRoutes);
 app.use('/admin', adminRoutes);
 app.use('/admin-clients', adminClientsRoutes);
+
+beforeEach(async () => {
+  await db.query('DELETE FROM shield_counters');
+  await db.query('DELETE FROM blocked_ips');
+});
 
 const PASSWORD = 'SuperSecret123!';
 
@@ -50,6 +55,8 @@ describe.each([
     );
     expect(rows[0].failed_login_count).toBe(8);
     expect(rows[0].locked_until).not.toBeNull();
+    await db.query('DELETE FROM shield_counters');
+    await db.query('DELETE FROM blocked_ips');
     expect((await login(plane, email, PASSWORD)).status).toBe(401);
   });
 });
