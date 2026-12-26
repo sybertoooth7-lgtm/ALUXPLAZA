@@ -22,7 +22,7 @@ services:
       - CORS_ORIGIN=${CORS_ORIGIN}
       - JWT_SECRET=${JWT_SECRET}
       # Per-plane keys are required in production. Empty values cause startup to fail.
-      - JWT_ADMIN_SECRET=${JWT_ADMIN_SECRET:?Set JWT_ADMIN_SECRET to a 32+ character random secret}
+      - JWT_ADMIN_SECRET=${JWT_ADMIN_SECRET:-}
       - JWT_CLIENT_SECRET=${JWT_CLIENT_SECRET:?Set JWT_CLIENT_SECRET to a 32+ character random secret}
       - MFA_TOKEN_SECRET=${MFA_TOKEN_SECRET:?Set MFA_TOKEN_SECRET to a 32+ character random secret}
       - JWT_EXPIRES_IN=8h
