@@ -47,14 +47,14 @@ function Radar({ answers, size }: { answers: boolean[]; size: number }) {
       aria-label={`Radar: ${gapCount} ${gapCount === 1 ? 'gap' : 'gaps'} found so far`}
       className="shrink-0"
     >
-      <circle cx="50" cy="50" r="48" fill="rgba(0,212,255,0.04)" stroke="rgba(0,212,255,0.35)" />
-      <circle cx="50" cy="50" r="32" fill="none" stroke="rgba(0,212,255,0.2)" />
-      <circle cx="50" cy="50" r="16" fill="none" stroke="rgba(0,212,255,0.2)" />
-      <line x1="50" y1="2" x2="50" y2="98" stroke="rgba(0,212,255,0.15)" />
-      <line x1="2" y1="50" x2="98" y2="50" stroke="rgba(0,212,255,0.15)" />
+      <circle cx="50" cy="50" r="48" fill="rgba(255, 36, 0,0.04)" stroke="rgba(255, 36, 0,0.35)" />
+      <circle cx="50" cy="50" r="32" fill="none" stroke="rgba(255, 36, 0,0.2)" />
+      <circle cx="50" cy="50" r="16" fill="none" stroke="rgba(255, 36, 0,0.2)" />
+      <line x1="50" y1="2" x2="50" y2="98" stroke="rgba(255, 36, 0,0.15)" />
+      <line x1="2" y1="50" x2="98" y2="50" stroke="rgba(255, 36, 0,0.15)" />
       <g className="radar-sweep">
-        <path d="M50 50 L50 2 A48 48 0 0 1 80.9 13.2 Z" fill="rgba(0,212,255,0.22)" />
-        <line x1="50" y1="50" x2="50" y2="2" stroke="#00d4ff" strokeWidth="1.2" />
+        <path d="M50 50 L50 2 A48 48 0 0 1 80.9 13.2 Z" fill="rgba(255, 36, 0,0.22)" />
+        <line x1="50" y1="50" x2="50" y2="2" stroke="#ff2400" strokeWidth="1.2" />
       </g>
       {questions.map((q, i) => {
         const angle = ((-90 + i * 72) * Math.PI) / 180;
@@ -62,15 +62,15 @@ function Radar({ answers, size }: { answers: boolean[]; size: number }) {
         const cy = 50 + 34 * Math.sin(angle);
         const a = answers[i];
         if (a === undefined) {
-          return <circle key={q.gap} cx={cx} cy={cy} r="2" fill="rgba(0,212,255,0.3)" />;
+          return <circle key={q.gap} cx={cx} cy={cy} r="2" fill="rgba(255, 36, 0,0.3)" />;
         }
         if (a) {
-          return <circle key={q.gap} cx={cx} cy={cy} r="3.2" fill="#00d4ff" />;
+          return <circle key={q.gap} cx={cx} cy={cy} r="3.2" fill="#ff2400" />;
         }
         return (
           <g key={q.gap}>
-            <circle cx={cx} cy={cy} r="3.5" fill="#ff7a6b" />
-            <circle cx={cx} cy={cy} r="3.5" fill="none" stroke="#ff7a6b" className="radar-ping" />
+            <circle cx={cx} cy={cy} r="3.5" fill="#ffb020" />
+            <circle cx={cx} cy={cy} r="3.5" fill="none" stroke="#ffb020" className="radar-ping" />
           </g>
         );
       })}
@@ -110,7 +110,7 @@ export default function QuickCheck({ onRequest }: Props) {
     gaps.length === 0 ? 'Good basics.' : gaps.length <= 2 ? 'A few gaps.' : 'Several gaps.';
 
   return (
-    <div className="bg-site-raised/90 border border-site-accent/25 rounded-lg p-6 sm:p-8 shadow-[0_0_40px_-12px_rgba(0,212,255,0.35)]">
+    <div className="bg-site-raised/90 border border-site-accent/25 rounded-lg p-6 sm:p-8 shadow-[0_0_40px_-12px_rgba(255, 36, 0,0.35)]">
       <div className="flex items-center gap-4">
         <Radar answers={answers} size={done ? 104 : 64} />
         <div className="flex-1 min-w-0">
