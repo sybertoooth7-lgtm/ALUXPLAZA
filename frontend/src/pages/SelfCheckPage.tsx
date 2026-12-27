@@ -532,7 +532,7 @@ export default function SelfCheckPage() {
                 type="checkbox"
                 checked={confirmed}
                 onChange={(e) => setConfirmed(e.target.checked)}
-                className="mt-1 w-5 h-5 shrink-0 accent-[#00d4ff]"
+                className="mt-1 w-5 h-5 shrink-0 accent-[#ff2400]"
               />
               <span className="font-text leading-relaxed">{ui.confirm[lang]}</span>
             </label>
