@@ -79,7 +79,7 @@ function NeuralCoreSVG() {
 
   // Cluster positions
   const clusters = [
-    { cx: 200, cy: 250, color: '#00d4ff', label: 'STANDARDS ASSESSMENT' },
+    { cx: 200, cy: 250, color: '#ff2400', label: 'STANDARDS ASSESSMENT' },
     { cx: 400, cy: 150, color: '#a855f7', label: 'ATTACK PATH MAPPING' },
     { cx: 600, cy: 250, color: '#00ff88', label: 'CONTINUOUS REVIEW' },
   ];
@@ -114,7 +114,7 @@ function NeuralCoreSVG() {
 
   // Inter-cluster links
   const links = [
-    { d: 'M 220 230 C 300 200, 320 180, 380 165', color: '#00d4ff' },
+    { d: 'M 220 230 C 300 200, 320 180, 380 165', color: '#ff2400' },
     { d: 'M 420 165 C 480 180, 500 200, 580 230', color: '#a855f7' },
     { d: 'M 580 270 C 500 300, 300 300, 220 270', color: '#00ff88' },
   ];
@@ -301,7 +301,7 @@ export default function AICore() {
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at 50% 50%, rgba(0,212,255,0.05) 0%, transparent 50%)',
+            'radial-gradient(circle at 50% 50%, rgba(255, 36, 0,0.05) 0%, transparent 50%)',
         }}
       />
 
@@ -335,7 +335,7 @@ export default function AICore() {
             >
               <div
                 className="absolute top-0 right-0 w-32 h-32 rounded-full blur-2xl opacity-30"
-                style={{ background: i === 0 ? '#a855f7' : i === 1 ? '#00d4ff' : '#00ff88' }}
+                style={{ background: i === 0 ? '#a855f7' : i === 1 ? '#ff2400' : '#00ff88' }}
               />
               <div
                 className={`w-16 h-16 bg-gradient-to-br ${card.iconGradient} rounded-2xl flex items-center justify-center mb-6 ai-pulse`}
@@ -347,7 +347,7 @@ export default function AICore() {
               <div className="flex items-center justify-between text-xs font-mono">
                 <span
                   className="px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/10"
-                  style={{ color: i === 0 ? '#a855f7' : i === 1 ? '#00d4ff' : '#00ff88' }}
+                  style={{ color: i === 0 ? '#a855f7' : i === 1 ? '#ff2400' : '#00ff88' }}
                 >
                   {card.tagLeft}
                 </span>
