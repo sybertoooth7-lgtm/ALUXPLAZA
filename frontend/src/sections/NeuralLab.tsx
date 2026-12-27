@@ -15,7 +15,7 @@ const researchItems = [
   },
   {
     num: '02',
-    color: '#00d4ff',
+    color: '#ff2400',
     title: 'LLM & AI Security Review',
     description:
       'Applying the OWASP LLM Top 10 (2025) to products that integrate AI or LLM features.',
@@ -110,7 +110,7 @@ export default function NeuralLab() {
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at 20% 50%, rgba(0,212,255,0.06) 0%, transparent 40%), radial-gradient(circle at 80% 80%, rgba(168,85,247,0.04) 0%, transparent 40%)',
+            'radial-gradient(circle at 20% 50%, rgba(255, 36, 0,0.06) 0%, transparent 40%), radial-gradient(circle at 80% 80%, rgba(168,85,247,0.04) 0%, transparent 40%)',
         }}
       />
 
