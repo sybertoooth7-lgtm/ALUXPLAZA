@@ -200,7 +200,7 @@ export default function Contact({ initialMessage = '' }: { initialMessage?: stri
               }}
               required
               aria-required="true"
-              className="mt-1 h-4 w-4 shrink-0 accent-[#00d4ff]"
+              className="mt-1 h-4 w-4 shrink-0 accent-[#ff2400]"
             />
             <span>
               I agree that Alux Plaza may use the details I provide here to respond to my enquiry,
