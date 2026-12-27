@@ -119,7 +119,7 @@ export default function DefenseMatrix() {
     {
       id: 'uptime',
       name: 'Backend Uptime',
-      color: '#00d4ff',
+      color: '#ff2400',
       icon: Timer,
       value: isLive && status ? formatUptime(status.uptimeSeconds) : '—',
       description: 'How long the production backend has been running without restarting.',
