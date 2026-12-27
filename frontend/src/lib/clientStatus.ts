@@ -4,7 +4,7 @@
 //
 // Colours follow the pattern the admin pages already use: a readable
 // light-theme pair first, then the neon `alux-*` accent under `dark:`. The
-// neon accents (#00ff88, #00d4ff, #ff3366) are tuned for the navy background
+// neon accents (#00ff88, #ff2400, #ff3366) are tuned for the navy background
 // and fail contrast on the light theme, so they must not be used bare.
 
 export type ComplianceStatus = 'pending' | 'in_progress' | 'passing' | 'failing' | 'not_applicable';
@@ -24,7 +24,7 @@ export const STATUS_STYLES: Record<ComplianceStatus, { label: string; className:
   pending: { label: 'Not yet assessed', className: 'bg-muted text-muted-foreground' },
   in_progress: {
     label: 'In progress',
-    className: 'bg-cyan-100 text-cyan-800 dark:bg-alux-cyan/15 dark:text-alux-cyan',
+    className: 'bg-cyan-100 text-cyan-800 dark:bg-sky-400/15 dark:text-sky-400',
   },
   passing: {
     label: 'Passing',
