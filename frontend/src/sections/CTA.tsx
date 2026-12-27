@@ -46,7 +46,7 @@ export default function CTA() {
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(90deg, rgba(0,212,255,0.08) 0%, rgba(10,22,40,1) 50%, rgba(168,85,247,0.08) 100%)',
+            'linear-gradient(90deg, rgba(255, 36, 0,0.08) 0%, rgba(10,22,40,1) 50%, rgba(168,85,247,0.08) 100%)',
         }}
       />
 
@@ -55,7 +55,7 @@ export default function CTA() {
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(ellipse at center, rgba(0,212,255,0.04) 0%, transparent 70%)',
+            'radial-gradient(ellipse at center, rgba(255, 36, 0,0.04) 0%, transparent 70%)',
         }}
       />
 
