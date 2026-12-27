@@ -570,7 +570,7 @@ export default function CyberHygienePage() {
                         type="checkbox"
                         checked={ticked[i]}
                         onChange={() => toggleCheck(i)}
-                        className="mt-1 w-5 h-5 shrink-0 accent-[#00d4ff]"
+                        className="mt-1 w-5 h-5 shrink-0 accent-[#ff2400]"
                       />
                       <span className="font-text text-site-text leading-relaxed">{item[lang]}</span>
                     </label>
