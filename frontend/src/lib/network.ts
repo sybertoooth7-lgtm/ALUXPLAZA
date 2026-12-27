@@ -83,7 +83,7 @@ export function createNetwork(canvas: HTMLCanvasElement): Network | null {
         if (dx > LINK_DISTANCE || dx < -LINK_DISTANCE) continue;
         const dist = Math.sqrt(dx * dx + dy * dy);
         if (dist > LINK_DISTANCE) continue;
-        ctx.strokeStyle = `rgba(0, 212, 255, ${(1 - dist / LINK_DISTANCE) * 0.45})`;
+        ctx.strokeStyle = `rgba(255, 36, 0, ${(1 - dist / LINK_DISTANCE) * 0.45})`;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
@@ -92,7 +92,7 @@ export function createNetwork(canvas: HTMLCanvasElement): Network | null {
     }
 
     for (const n of nodes) {
-      const color = n.violet ? '168, 85, 247' : '0, 212, 255';
+      const color = n.violet ? '168, 85, 247' : '255, 36, 0';
       if (n.glow) {
         ctx.fillStyle = `rgba(${color}, 0.14)`;
         ctx.beginPath();
