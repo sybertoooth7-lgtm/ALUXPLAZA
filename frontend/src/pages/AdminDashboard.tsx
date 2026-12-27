@@ -35,7 +35,7 @@ interface SecurityEventRow {
 
 const BAND_STYLES: Record<string, string> = {
   Strong: 'bg-green-100 text-green-800 dark:bg-alux-green/15 dark:text-alux-green',
-  Adequate: 'bg-cyan-100 text-cyan-800 dark:bg-alux-cyan/15 dark:text-alux-cyan',
+  Adequate: 'bg-cyan-100 text-cyan-800 dark:bg-sky-400/15 dark:text-sky-400',
   Developing: 'bg-amber-100 text-amber-800 dark:bg-alux-gold/15 dark:text-alux-gold',
   'Needs attention': 'bg-red-100 text-red-800 dark:bg-alux-red/15 dark:text-alux-red',
   'Not yet assessed': 'bg-muted text-muted-foreground',
@@ -43,7 +43,7 @@ const BAND_STYLES: Record<string, string> = {
 
 const BAND_TEXT_STYLES: Record<string, string> = {
   Strong: 'text-green-800 dark:text-alux-green',
-  Adequate: 'text-cyan-800 dark:text-alux-cyan',
+  Adequate: 'text-cyan-800 dark:text-sky-400',
   Developing: 'text-amber-800 dark:text-alux-gold',
   'Needs attention': 'text-red-800 dark:text-alux-red',
   'Not yet assessed': 'text-muted-foreground',
